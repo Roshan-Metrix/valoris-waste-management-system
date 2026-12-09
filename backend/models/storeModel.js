@@ -7,6 +7,7 @@ const storeSchema = new mongoose.Schema(
       required: true,
       unique: true,
       trim: true,
+      maxlength: 4,
     },
     name: {
       type: String,
@@ -27,6 +28,7 @@ const storeSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      maxlength: 10,
     },
     email: {
       type: String,
