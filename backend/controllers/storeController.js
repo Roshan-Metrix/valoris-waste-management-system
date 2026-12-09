@@ -50,11 +50,22 @@ export const getStoreProfile = async (req, res) => {
 export const getAllStores = async (req, res) => {
   const page = Math.max(Number(req.query.page) || 1, 1);
   const limit = Math.max(Number(req.query.limit) || 4, 1);
+  const search = req.query.search?.trim() || "";
+
   const skip = (page - 1) * limit;
 
   try {
+    const filter = {};
+
+    if (search) {
+      filter.name = {
+        $regex: search,
+        $options: "i",
+      };
+    }
+
     const allStoresRaw = await storeModel
-      .find()
+      .find(filter)
       .select("storeId name storeLocation contactNumber email createdAt")
       .sort({ createdAt: -1 })
       .skip(skip)
