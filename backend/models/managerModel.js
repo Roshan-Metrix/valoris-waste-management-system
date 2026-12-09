@@ -24,6 +24,7 @@ const managerSchema = new mongoose.Schema(
       required: true,
       trim: true,
       index: true,
+      maxlength: 4,
     },
     role: {
       type: String,
