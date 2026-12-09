@@ -15,10 +15,18 @@ import s3 from "../config/s3.js";
 
 // Vendor Registration by Admin only --
 export const vendorRegister = async (req, res) => {
-  const { name, email, password, state, vendorLocation, contactNumber } = req.body;
+  const { name, email, password, state, vendorLocation, contactNumber } =
+    req.body;
   const createdBy = req.user.id;
 
-  if (!name || !email || !password || !state || !vendorLocation || !contactNumber) {
+  if (
+    !name ||
+    !email ||
+    !password ||
+    !state ||
+    !vendorLocation ||
+    !contactNumber
+  ) {
     return res.status(400).json({
       success: false,
       message: "All fields are required.",
@@ -28,7 +36,7 @@ export const vendorRegister = async (req, res) => {
   try {
     const existingVendor = await vendorModel
       .findOne({ email })
-      .select("_id") 
+      .select("_id")
       .lean();
 
     if (existingVendor) {
@@ -55,7 +63,7 @@ export const vendorRegister = async (req, res) => {
     const token = jwt.sign(
       { id: newVendor._id, role: newVendor.role },
       process.env.JWT_SECRET,
-      { expiresIn: "7d" }
+      { expiresIn: "7d" },
     );
 
     res.cookie("vendorToken", token, {
@@ -72,12 +80,13 @@ export const vendorRegister = async (req, res) => {
       subject: "Welcome To Decathlon",
       html: VENDOR_ADDED_TEMPLATE.replace("{{email}}", email).replace(
         "{{password}}",
-        password
+        password,
       ),
     };
 
     // Background Non-Blocking execution stream (Kept isolated as requested)
-    transporter.sendMail(mailOption)
+    transporter
+      .sendMail(mailOption)
       .then((result) => {
         console.log("Email sent:", result.accepted);
       })
@@ -118,8 +127,8 @@ export const vendorLogin = async (req, res) => {
     });
   }
 
-  if(role != 'vendor'){
-   return res.status(400).json({
+  if (role != "vendor") {
+    return res.status(400).json({
       success: false,
       message: "Vendor can only authorize.",
     });
@@ -128,7 +137,7 @@ export const vendorLogin = async (req, res) => {
   try {
     const vendor = await vendorModel
       .findOne({ email })
-      .select("password role name email") 
+      .select("password role name email")
       .lean();
 
     if (!vendor) {
@@ -151,7 +160,7 @@ export const vendorLogin = async (req, res) => {
     const token = jwt.sign(
       { id: vendor._id, role: vendor.role },
       process.env.JWT_SECRET,
-      { expiresIn: "15d" }
+      { expiresIn: "15d" },
     );
 
     // Set cookie state securely
@@ -198,9 +207,9 @@ export const logoutVendor = async (req, res) => {
     });
   } catch (error) {
     console.error("Vendor Logout Error:", error.message);
-    return res.status(500).json({ 
-      success: false, 
-      message: "Internal Server Error" 
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
     });
   }
 };
@@ -212,11 +221,15 @@ export const getVendorLoggedInDetails = async (req, res) => {
 
     const vendor = await vendorModel
       .findById(vendorId)
-      .select("name email vendorLocation contactNumber role isApproved createdAt updatedAt")
+      .select(
+        "name email vendorLocation contactNumber role isApproved createdAt updatedAt",
+      )
       .lean();
 
     if (!vendor) {
-      return res.status(404).json({ success: false, message: "Vendor not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Vendor not found" });
     }
 
     return res.status(200).json({
@@ -236,7 +249,9 @@ export const getVendorLoggedInDetails = async (req, res) => {
     });
   } catch (error) {
     console.error("Error in Get Vendor Details:", error.message);
-    return res.status(500).json({ success: false, message: "Internal Server Error" });
+    return res
+      .status(500)
+      .json({ success: false, message: "Internal Server Error" });
   }
 };
 
@@ -252,28 +267,28 @@ export const getAllRelatedStores = async (req, res) => {
     }
 
     const stats = await transactionModel.aggregate([
-      { 
-        $match: { vendorName: vendor.name } 
+      {
+        $match: { vendorName: vendor.name },
       },
       {
         $facet: {
-          "totals": [
+          totals: [
             {
               $group: {
                 _id: null,
                 totalTransactions: { $sum: 1 },
-                totalItems: { $sum: { $size: { $ifNull: ["$items", []] } } }
-              }
-            }
+                totalItems: { $sum: { $size: { $ifNull: ["$items", []] } } },
+              },
+            },
           ],
-          "stores": [
+          stores: [
             {
               $group: {
                 _id: "$store.storeId",
                 storeName: { $first: "$store.storeName" },
                 storeLocation: { $first: "$store.storeLocation" },
-                transactionCount: { $sum: 1 }
-              }
+                transactionCount: { $sum: 1 },
+              },
             },
             {
               $project: {
@@ -281,15 +296,18 @@ export const getAllRelatedStores = async (req, res) => {
                 storeId: "$_id",
                 storeName: 1,
                 storeLocation: 1,
-                transactionCount: 1
-              }
-            }
-          ]
-        }
-      }
+                transactionCount: 1,
+              },
+            },
+          ],
+        },
+      },
     ]);
 
-    const resultTotals = stats[0].totals[0] || { totalTransactions: 0, totalItems: 0 };
+    const resultTotals = stats[0].totals[0] || {
+      totalTransactions: 0,
+      totalItems: 0,
+    };
     const uniqueStores = stats[0].stores || [];
 
     return res.json({
@@ -320,7 +338,9 @@ export const getAllRelatedStoresTransactions = async (req, res) => {
     // - Uses the compound index instantly
     const transactions = await transactionModel
       .find({ "store.storeId": storeId, vendorName: vendor.name })
-      .select("transactionId store.storeName managerName createdAt updatedAt items")
+      .select(
+        "transactionId store.storeName managerName createdAt updatedAt items",
+      )
       .lean();
 
     if (!transactions || transactions.length === 0) {
@@ -345,7 +365,10 @@ export const getAllRelatedStoresTransactions = async (req, res) => {
       transactions: formattedTransactions,
     });
   } catch (error) {
-    console.error("Error in getAllRelatedStoresTransactions Controller: ", error);
+    console.error(
+      "Error in getAllRelatedStoresTransactions Controller: ",
+      error,
+    );
     return res.json({ success: false, message: "Internal Server Error" });
   }
 };
@@ -356,7 +379,9 @@ export const AllTransactionsVendorController = async (req, res) => {
     const vendorId = req.user.id;
     const vendor = await vendorModel.findById(vendorId).select("name").lean();
     if (!vendor) {
-      return res.status(404).json({ success: false, message: "Vendor not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Vendor not found" });
     }
 
     const page = Math.max(parseInt(req.query.page) || 1, 1);
@@ -371,20 +396,21 @@ export const AllTransactionsVendorController = async (req, res) => {
             _id: null,
             totalTransactions: { $sum: 1 },
             uniqueStores: { $addToSet: "$store.storeId" },
-            totalItems: { $sum: { $size: { $ifNull: ["$items", []] } } }
-          }
+            totalItems: { $sum: { $size: { $ifNull: ["$items", []] } } },
+          },
         },
         {
           $project: {
             _id: 0,
             totalTransactions: 1,
             totalStores: { $size: "$uniqueStores" },
-            totalItems: 1
-          }
-        }
+            totalItems: 1,
+          },
+        },
       ]),
 
-      transactionModel.find({ vendorName: vendor.name })
+      transactionModel
+        .find({ vendorName: vendor.name })
         .select({
           transactionId: 1,
           "store.storeId": 1,
@@ -395,16 +421,20 @@ export const AllTransactionsVendorController = async (req, res) => {
           "calibration.error": 1,
           items: 1,
           createdAt: 1,
-          updatedAt: 1
+          updatedAt: 1,
         })
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
-        .lean()
+        .lean(),
     ]);
 
     // Extract calculated stats or fall back to zeros if no records exist
-    const stats = statsResult[0] || { totalTransactions: 0, totalStores: 0, totalItems: 0 };
+    const stats = statsResult[0] || {
+      totalTransactions: 0,
+      totalStores: 0,
+      totalItems: 0,
+    };
 
     // Format only the paginated slice
     const formattedTransactions = transactions.map((txn) => ({
@@ -440,7 +470,7 @@ export const AllTransactionsVendorController = async (req, res) => {
       totalItems: stats.totalItems,
       transactions: formattedTransactions,
       page,
-      hasMore: skip + transactions.length < stats.totalTransactions
+      hasMore: skip + transactions.length < stats.totalTransactions,
     });
   } catch (error) {
     console.error("Error in AllTransactionsVendorController:", error);
@@ -454,31 +484,54 @@ export const AllTransactionsVendorController = async (req, res) => {
 export const getAllVendors = async (req, res) => {
   try {
     const page = Math.max(parseInt(req.query.page) || 1, 1);
-    const limit = Math.max(parseInt(req.query.limit) || 10, 1); 
+    const limit = Math.max(parseInt(req.query.limit) || 10, 1);
+    const search = req.query.search?.trim() || "";
+
     const skip = (page - 1) * limit;
+
+    // Escape special regex characters
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    const filter = search
+      ? {
+          $or: [
+            { name: { $regex: escapedSearch, $options: "i" } },
+            { email: { $regex: escapedSearch, $options: "i" } },
+            { vendorId: { $regex: escapedSearch, $options: "i" } },
+            { contactNumber: { $regex: escapedSearch, $options: "i" } },
+            { vendorLocation: { $regex: escapedSearch, $options: "i" } },
+            { state: { $regex: escapedSearch, $options: "i" } },
+          ],
+        }
+      : {};
 
     const [vendors, totalCount] = await Promise.all([
       vendorModel
-        .find()
-        .select("-password -__v") 
+        .find(filter)
+        .select("-password -__v")
+        .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
-        .lean(), 
+        .lean(),
 
-      vendorModel.estimatedDocumentCount() 
+      vendorModel.countDocuments(filter),
     ]);
 
     return res.status(200).json({
       success: true,
       message: "Vendors fetched successfully",
-      count: totalCount, 
-      vendors: vendors,
+      count: totalCount,
+      vendors,
       page,
-      hasMore: skip + vendors.length < totalCount
+      hasMore: skip + vendors.length < totalCount,
     });
   } catch (error) {
     console.error("Error in getAllVendors Controller:", error);
-    return res.status(500).json({ success: false, message: "Internal Server Error" });
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
   }
 };
 
@@ -502,8 +555,8 @@ export const getTotalWeightsByDates = async (req, res) => {
       {
         $match: {
           "store.storeId": storeId,
-          createdAt: { $gte: fromDate, $lte: toDate } 
-        }
+          createdAt: { $gte: fromDate, $lte: toDate },
+        },
       },
       { $unwind: "$items" },
       {
@@ -511,12 +564,14 @@ export const getTotalWeightsByDates = async (req, res) => {
           _id: "$items.materialType",
           totalItems: { $sum: 1 },
           totalWeight: { $sum: "$items.weight" },
-          totalAmount: { $sum: { $multiply: ["$items.weight", "$items.materialRate"] } },
+          totalAmount: {
+            $sum: { $multiply: ["$items.weight", "$items.materialRate"] },
+          },
           rate: { $first: "$items.materialRate" },
           vendorName: { $first: "$vendorName" },
           storeName: { $first: "$store.storeName" },
-          storeLocation: { $first: "$store.storeLocation" }
-        }
+          storeLocation: { $first: "$store.storeLocation" },
+        },
       },
       {
         $project: {
@@ -529,10 +584,10 @@ export const getTotalWeightsByDates = async (req, res) => {
           meta: {
             vendorName: "$vendorName",
             storeName: "$storeName",
-            storeLocation: "$storeLocation"
-          }
-        }
-      }
+            storeLocation: "$storeLocation",
+          },
+        },
+      },
     ]);
 
     // Handle scenario where no data exists for the selected date range
@@ -543,7 +598,7 @@ export const getTotalWeightsByDates = async (req, res) => {
         vendorName: null,
         storeName: null,
         storeLocation: null,
-        items: []
+        items: [],
       });
     }
 
@@ -551,7 +606,9 @@ export const getTotalWeightsByDates = async (req, res) => {
     const firstRowMeta = statsPipeline[0].meta;
 
     // Clean up the item objects by removing the temporary internal meta tags
-    const formattedItems = statsPipeline.map(({ meta, ...itemData }) => itemData);
+    const formattedItems = statsPipeline.map(
+      ({ meta, ...itemData }) => itemData,
+    );
 
     return res.status(200).json({
       success: true,
@@ -563,7 +620,9 @@ export const getTotalWeightsByDates = async (req, res) => {
     });
   } catch (error) {
     console.error("Error in getTotalWeightsByDates Controller:", error);
-    return res.status(500).json({ success: false, message: "Internal Server Error" });
+    return res
+      .status(500)
+      .json({ success: false, message: "Internal Server Error" });
   }
 };
 
@@ -579,7 +638,10 @@ export const deleteVendor = async (req, res) => {
       });
     }
 
-    const vendor = await vendorModel.findByIdAndDelete(vendorId).select("_id").lean();
+    const vendor = await vendorModel
+      .findByIdAndDelete(vendorId)
+      .select("_id")
+      .lean();
 
     if (!vendor) {
       return res.status(404).json({
@@ -604,13 +666,14 @@ export const deleteVendor = async (req, res) => {
 // Generate and send daily transaction report manually  --
 export const generateDailyReportManual = async (req, res) => {
   const { storeId, from, to, vendorName, sendEmail = true } = req.body;
-  
-  let pdfFilePath = null; 
+
+  let pdfFilePath = null;
 
   if (!storeId || !from || !to) {
     return res.status(400).json({
       success: false,
-      message: "storeId, from, and to (date in YYYY-MM-DD format) are required.",
+      message:
+        "storeId, from, and to (date in YYYY-MM-DD format) are required.",
     });
   }
 
@@ -623,7 +686,7 @@ export const generateDailyReportManual = async (req, res) => {
       storeId,
       fromDate,
       toDate,
-      vendorName || null
+      vendorName || null,
     );
 
     if (!reportData || !reportData.success) {
@@ -637,7 +700,8 @@ export const generateDailyReportManual = async (req, res) => {
     if (!vendorName && reportData.vendorNames?.length > 1) {
       return res.status(400).json({
         success: false,
-        message: "Multiple vendors were found for this store and date range. Please provide vendorName to generate a vendor-specific report.",
+        message:
+          "Multiple vendors were found for this store and date range. Please provide vendorName to generate a vendor-specific report.",
         vendors: reportData.vendorNames,
       });
     }
@@ -653,7 +717,8 @@ export const generateDailyReportManual = async (req, res) => {
     reportData.reportDate = from;
     reportData.storeId = storeId;
 
-    const recipientEmails = getReportRecipientsByState(reportData.storeState) || [];
+    const recipientEmails =
+      getReportRecipientsByState(reportData.storeState) || [];
 
     if (sendEmail && recipientEmails.length === 0) {
       return res.status(400).json({
@@ -662,7 +727,7 @@ export const generateDailyReportManual = async (req, res) => {
       });
     }
 
-    //  File generation 
+    //  File generation
     const pdfFileName = `daily-report-${storeId}-${from}.pdf`;
     pdfFilePath = await generatePDF(reportData, pdfFileName);
 
@@ -674,7 +739,7 @@ export const generateDailyReportManual = async (req, res) => {
           recipientEmails,
           reportData.storeState,
           reportData,
-          pdfFilePath
+          pdfFilePath,
         );
         emailSent = emailResult?.success || false;
       } catch (emailError) {
@@ -718,4 +783,3 @@ export const generateDailyReportManual = async (req, res) => {
     }
   }
 };
-
