@@ -7,31 +7,46 @@ export const getAllManagers = async (req, res) => {
   try {
     const page = Math.max(parseInt(req.query.page) || 1, 1);
     const limit = Math.max(parseInt(req.query.limit) || 10, 1);
+    const search = req.query.search?.trim() || "";
     const skip = (page - 1) * limit;
+
+    // Escape special regex characters so search is treated literally
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    const searchFilter = search
+      ? {
+          $or: [
+            { name: { $regex: escapedSearch, $options: "i" } },
+            { email: { $regex: escapedSearch, $options: "i" } },
+            { storeId: { $regex: escapedSearch, $options: "i" } },
+            { role: { $regex: escapedSearch, $options: "i" } },
+          ],
+        }
+      : {};
 
     const [managerStats, totalCount] = await Promise.all([
       managerModel.aggregate([
+        { $match: searchFilter },
+
         { $sort: { createdAt: -1 } },
-        
         { $skip: skip },
         { $limit: limit },
-        
-        // Relational Left-Outer Join matching store configurations
+
         {
           $lookup: {
-            from: "stores",          
-            localField: "storeId",    
-            foreignField: "storeId",  
-            as: "storeDetails"
-          }
+            from: "stores",
+            localField: "storeId",
+            foreignField: "storeId",
+            as: "storeDetails",
+          },
         },
-        
+
         {
           $addFields: {
-            matchedStore: { $arrayElemAt: ["$storeDetails", 0] }
-          }
+            matchedStore: { $arrayElemAt: ["$storeDetails", 0] },
+          },
         },
-        
+
         {
           $project: {
             _id: 1,
@@ -39,16 +54,20 @@ export const getAllManagers = async (req, res) => {
             name: 1,
             email: 1,
             role: 1,
-            isApproved: 1, // Added back to ensure full admin management visibility
+            isApproved: 1,
             createdAt: 1,
             updatedAt: 1,
-            storeName: { $ifNull: ["$matchedStore.name", "Unknown Store"] },
-            storeLocation: { $ifNull: ["$matchedStore.storeLocation", ""] }
-          }
-        }
+            storeName: {
+              $ifNull: ["$matchedStore.name", "Unknown Store"],
+            },
+            storeLocation: {
+              $ifNull: ["$matchedStore.storeLocation", ""],
+            },
+          },
+        },
       ]),
 
-      managerModel.estimatedDocumentCount()
+      managerModel.countDocuments(searchFilter),
     ]);
 
     return res.status(200).json({
@@ -56,11 +75,14 @@ export const getAllManagers = async (req, res) => {
       count: totalCount,
       managers: managerStats,
       page,
-      hasMore: skip + managerStats.length < totalCount
+      hasMore: skip + managerStats.length < totalCount,
     });
   } catch (error) {
     console.error("Error in getAllManagers Controller:", error);
-    return res.status(500).json({ success: false, message: "Internal Server Error" });
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
   }
 };
 
