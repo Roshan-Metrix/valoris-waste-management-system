@@ -128,6 +128,21 @@ export const registerStore = async (req, res) => {
     return res.status(400).json({ success: false, message: "Missing details." });
   }
 
+
+  if (storeId.length > 4) {
+    return res.status(400).json({
+      success: false,
+      message: "Store ID must not exceed 4 characters.",
+    });
+  }
+
+  if (contactNumber.length > 10) {
+    return res.status(400).json({
+      success: false,
+      message: "Contact number must not exceed 10 digits.",
+    });
+  }
+
   try {
     const existingStore = await storeModel.findOne({ storeId }).select("_id").lean();
 
@@ -135,6 +150,15 @@ export const registerStore = async (req, res) => {
       return res
         .status(400)
         .json({ success: false, message: "Store already exists." });
+    }
+
+    const existingEmail = await storeModel.findOne({ email }).select("_id").lean();
+
+    if (existingEmail) {
+      return res.status(400).json({
+        success: false,
+        message: "Email already exists."
+      });
     }
 
     const vendor = await vendorModel.findOne({ name: vendorName });
