@@ -93,27 +93,123 @@ export const getAllStores = async (req, res) => {
 };
 
 // Get store details along with total transactions detail(with pagination) --
+// export const getStoreWithTotalTransactionsDetails = async (req, res) => {
+//   try {
+//     const page = parseInt(req.query.page) || 1;
+//     const limit = parseInt(req.query.limit) || 4;
+//     const skip = (page - 1) * limit;
+
+//     const result = await transactionModel.aggregate([
+//       {
+//         $facet: {
+//           // Meta-pipeline: Calculated global network statistics safely
+//           "globalStats": [
+//             {
+//               $group: {
+//                 _id: null,
+//                 totalTransactions: { $sum: 1 },
+//                 totalItems: { $sum: { $size: { $ifNull: ["$items", []] } } }
+//               }
+//             }
+//           ],
+//           // Data-pipeline: Handles grouping, sorting, and pagination
+//           "paginatedStores": [
+//             {
+//               $group: {
+//                 _id: "$store.storeId",
+//                 storeName: { $first: "$store.storeName" },
+//                 storeLocation: { $first: "$store.storeLocation" },
+//                 storeState: { $first: "$store.storeState" },
+//                 transactionCount: { $sum: 1 }
+//               }
+//             },
+//             { $sort: { _id: 1 } },
+//             { $skip: skip },
+//             { $limit: limit }
+//           ],
+//           // Count-pipeline: Gets total unique stores efficiently
+//           "storeCount": [
+//             {
+//               $group: { _id: "$store.storeId" }
+//             },
+//             {
+//               $count: "count"
+//             }
+//           ]
+//         }
+//       }
+//     ]);
+
+//     // Extracted facet arrays safely with clean defaults
+//     const stats = result[0]?.globalStats[0] || { totalTransactions: 0, totalItems: 0 };
+//     const rawStores = result[0]?.paginatedStores || [];
+//     const totalStores = result[0]?.storeCount[0]?.count || 0;
+
+//     const formattedStores = rawStores.map((store) => ({
+//       storeId: store._id,
+//       storeName: store.storeName,
+//       storeLocation: store.storeLocation,
+//       storeState: store.storeState,
+//       transactionCount: store.transactionCount
+//     }));
+
+//     return res.json({
+//       success: true,
+//       message: "Stores fetched successfully",
+//       totalTransactions: stats.totalTransactions,
+//       totalItems: stats.totalItems,
+//       totalStores: totalStores,
+//       page,
+//       hasMore: skip + formattedStores.length < totalStores,
+//       stores: formattedStores
+//     });
+
+//   } catch (error) {
+//     console.error("Error in getStoreWithTotalTransactionsDetails:", error);
+//     return res.json({
+//       success: false,
+//       message: "Internal Server Error"
+//     });
+//   }
+// };
 export const getStoreWithTotalTransactionsDetails = async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 4;
+    const limit = parseInt(req.query.limit) || 6;
+    const search = req.query.search?.trim() || "";
+
     const skip = (page - 1) * limit;
+
+    // Build search condition
+    const searchMatch = search
+      ? {
+        $or: [
+          { storeName: { $regex: search, $options: "i" } },
+          { _id: { $regex: search, $options: "i" } }
+        ]
+      }
+      : {};
 
     const result = await transactionModel.aggregate([
       {
         $facet: {
-          // Meta-pipeline: Calculated global network statistics safely
-          "globalStats": [
+          // Global statistics (unaffected by search)
+          globalStats: [
             {
               $group: {
                 _id: null,
                 totalTransactions: { $sum: 1 },
-                totalItems: { $sum: { $size: { $ifNull: ["$items", []] } } }
+                totalItems: {
+                  $sum: {
+                    $size: { $ifNull: ["$items", []] }
+                  }
+                }
               }
             }
           ],
-          // Data-pipeline: Handles grouping, sorting, and pagination
-          "paginatedStores": [
+
+          // Store data with search and pagination
+          paginatedStores: [
             {
               $group: {
                 _id: "$store.storeId",
@@ -123,25 +219,39 @@ export const getStoreWithTotalTransactionsDetails = async (req, res) => {
                 transactionCount: { $sum: 1 }
               }
             },
+
+            // Search BEFORE pagination
+            ...(search ? [{ $match: searchMatch }] : []),
+
             { $sort: { _id: 1 } },
             { $skip: skip },
             { $limit: limit }
           ],
-          // Count-pipeline: Gets total unique stores efficiently
-          "storeCount": [
+
+          // Count matching stores
+          storeCount: [
             {
-              $group: { _id: "$store.storeId" }
+              $group: {
+                _id: "$store.storeId"
+              }
             },
-            {
-              $count: "count"
-            }
+            ...(search ? [{
+              $project: {
+                _id: 1,
+                storeName: { $first: "$store.storeName" }
+              }
+            }] : []),
+            { $count: "count" }
           ]
         }
       }
     ]);
 
-    // Extracted facet arrays safely with clean defaults
-    const stats = result[0]?.globalStats[0] || { totalTransactions: 0, totalItems: 0 };
+    const stats = result[0]?.globalStats[0] || {
+      totalTransactions: 0,
+      totalItems: 0
+    };
+
     const rawStores = result[0]?.paginatedStores || [];
     const totalStores = result[0]?.storeCount[0]?.count || 0;
 
@@ -158,7 +268,7 @@ export const getStoreWithTotalTransactionsDetails = async (req, res) => {
       message: "Stores fetched successfully",
       totalTransactions: stats.totalTransactions,
       totalItems: stats.totalItems,
-      totalStores: totalStores,
+      totalStores,
       page,
       hasMore: skip + formattedStores.length < totalStores,
       stores: formattedStores
@@ -166,12 +276,14 @@ export const getStoreWithTotalTransactionsDetails = async (req, res) => {
 
   } catch (error) {
     console.error("Error in getStoreWithTotalTransactionsDetails:", error);
-    return res.json({
+
+    return res.status(500).json({
       success: false,
       message: "Internal Server Error"
     });
   }
 };
+
 
 // Get total weights according to material type from date filter (from - to) of individual store --
 export const getStoreTotalWeightsByDates = async (req, res) => {
