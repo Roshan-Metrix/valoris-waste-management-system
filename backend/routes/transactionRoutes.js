@@ -106,6 +106,9 @@ transactionRouter.get(
 )
 
 // Transaction Invoice Controller
+// ?from=&to=	[ All stores ]
+// ?from=&to=&storeId=	[ Only store 1425 ]
+// ?storeId	[ All available transactions for stor ]e 1425
 transactionRouter.get(
   "/transaction-invoice",
   adminMiddleware,
