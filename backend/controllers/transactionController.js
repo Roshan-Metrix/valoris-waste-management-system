@@ -487,16 +487,16 @@ export const ParticularTransactionController = async (req, res) => {
 
       items: Array.isArray(txn.items)
         ? txn.items.map((item) => ({
-            itemNo: item.itemNo,
-            materialType: item.materialType,
-            materialRate: item.materialRate,
-            image: getImageUrl(item.image) || null,
-            weight: item.weight,
-            weightSource: item.weightSource,
-            aiWeight: item.aiWeight,
-            createdAt: item.createdAt,
-            updatedAt: item.updatedAt,
-          }))
+          itemNo: item.itemNo,
+          materialType: item.materialType,
+          materialRate: item.materialRate,
+          image: getImageUrl(item.image) || null,
+          weight: item.weight,
+          weightSource: item.weightSource,
+          aiWeight: item.aiWeight,
+          createdAt: item.createdAt,
+          updatedAt: item.updatedAt,
+        }))
         : [],
       createdAt: txn.createdAt,
       updatedAt: txn.updatedAt,

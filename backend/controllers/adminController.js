@@ -54,7 +54,8 @@ export const getAllAdmins = async (req, res) => {
   }
 };
 
-export const addMaterialTypeAndRate = async (req, res) => {
+
+export const addMaterials = async (req, res) => {
   try {
     const { state, vendorName, materials } = req.body;
     const adminId = req.user?.id;
@@ -69,6 +70,47 @@ export const addMaterialTypeAndRate = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Missing details.",
+      });
+    }
+
+    const formattedMaterials = [];
+    for (const item of materials) {
+      const materialType =
+        typeof item?.materialType === "string" ? item.materialType.trim() : "";
+      const hsn =
+        item?.hsn !== undefined && item?.hsn !== null
+          ? String(item.hsn).trim()
+          : "";
+      const rate = Number(item?.rate);
+      const gst = Number(item?.gst);
+
+      if (
+        !materialType ||
+        item?.rate === undefined ||
+        item?.rate === null ||
+        String(item.rate).trim() === "" ||
+        !Number.isFinite(rate) ||
+        rate < 0 ||
+        !hsn ||
+        item?.gst === undefined ||
+        item?.gst === null ||
+        String(item.gst).trim() === "" ||
+        !Number.isFinite(gst) ||
+        gst < 0 ||
+        gst > 100
+      ) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Each material must include valid materialType, non-negative rate, HSN, and GST (0-100).",
+        });
+      }
+
+      formattedMaterials.push({
+        materialType,
+        rate,
+        hsn,
+        gst,
       });
     }
 
@@ -94,7 +136,7 @@ export const addMaterialTypeAndRate = async (req, res) => {
       const newMaterialRate = await materialRateModel.create({
         state,
         vendor: vendor._id,
-        materials,
+        materials: formattedMaterials,
         createdBy: adminId,
       });
 
@@ -107,7 +149,7 @@ export const addMaterialTypeAndRate = async (req, res) => {
 
     // CASE 2: State + Vendor configuration already exists
 
-    for (const item of materials) {
+    for (const item of formattedMaterials) {
       const existingMaterial = materialRate.materials.find(
         (material) =>
           material.materialType === item.materialType
@@ -115,11 +157,10 @@ export const addMaterialTypeAndRate = async (req, res) => {
 
       if (existingMaterial) {
         existingMaterial.rate = item.rate;
+        existingMaterial.hsn = item.hsn;
+        existingMaterial.gst = item.gst;
       } else {
-        materialRate.materials.push({
-          materialType: item.materialType,
-          rate: item.rate,
-        });
+        materialRate.materials.push(item);
       }
     }
 
@@ -132,7 +173,7 @@ export const addMaterialTypeAndRate = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Error in addMaterialTypeAndRate:", error);
+    console.error("Error in addMaterials:", error);
 
     return res.status(500).json({
       success: false,
@@ -140,6 +181,7 @@ export const addMaterialTypeAndRate = async (req, res) => {
     });
   }
 };
+
 
 export const getAllRegions = async (req, res) => {
   try {
@@ -169,7 +211,7 @@ export const getAllRegions = async (req, res) => {
 };
 
 // Get All Material Types and Rates by State & Vendor --
-export const getAllMaterialsWithRate = async (req, res) => {
+export const getAllMaterials = async (req, res) => {
   const { region, vendor } = req.params;
 
   try {
@@ -185,13 +227,23 @@ export const getAllMaterialsWithRate = async (req, res) => {
       });
     }
 
-    const materials = rateData.materials.map(mat => `${mat.materialType}: ${mat.rate}`);
+    const materials = rateData.materials.map(
+      (mat) => `${mat.materialType}: ${mat.rate}`
+    );
+
+    const materialDetails = rateData.materials.map((mat) => ({
+      materialType: mat.materialType,
+      rate: mat.rate,
+      hsn: mat.hsn ?? "",
+      gst: mat.gst ?? "",
+    }));
 
     return res.status(200).json({
       success: true,
       count: materials.length,
       materialRateId: rateData._id,
       materials,
+      materialDetails,
     });
 
   } catch (error) {
@@ -205,12 +257,12 @@ export const getAllMaterialsWithRate = async (req, res) => {
 
 // Delete a Region (State) and its associated material rates --
 export const deleteRegion = async (req, res) => {
-  const { region,vendor } = req.params;
-  
+  const { region, vendor } = req.params;
+
   try {
     const deletedRegion = await materialRateModel
       .findOneAndDelete({ state: region, vendor })
-      .select("_id") 
+      .select("_id")
       .lean();
 
     if (!deletedRegion) {

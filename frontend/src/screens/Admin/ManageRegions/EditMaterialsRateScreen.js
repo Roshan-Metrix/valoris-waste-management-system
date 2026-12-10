@@ -15,14 +15,30 @@ import api from "../../../api/api";
 import Alert from "../../../Components/Alert";
 
 export default function EditMaterialsRateScreen({ route, navigation }) {
-  const { stateName,vendorId } = route.params;
+  const { stateName, vendorId, vendorName: routeVendorName } = route.params;
 
+  const [vendorName, setVendorName] = useState(routeVendorName || "");
   const [materials, setMaterials] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertMessage, setAlertMessage] = useState("");
+
+  const fetchVendorName = async () => {
+    if (routeVendorName || !vendorId) return;
+    try {
+      const res = await api.get("/vendor/get-all-vendors");
+      if (res.data?.success && Array.isArray(res.data.vendors)) {
+        const matched = res.data.vendors.find((v) => v._id === vendorId);
+        if (matched?.name) {
+          setVendorName(matched.name);
+        }
+      }
+    } catch (error) {
+      console.log("Fetch Vendor Name Error:", error.message);
+    }
+  };
 
   const fetchMaterials = async () => {
     try {
@@ -31,15 +47,32 @@ export default function EditMaterialsRateScreen({ route, navigation }) {
       );
 
       if (data.success) {
-        const formatted = data.materials.map((item) => {
-          const parts = item.split(":");
-          return {
-            materialType: parts[0].trim(),
-            rate: parts[1]?.trim() || "",
-          };
-        });
-
-        setMaterials(formatted);
+        if (Array.isArray(data.materialDetails) && data.materialDetails.length > 0) {
+          const formatted = data.materialDetails.map((item) => ({
+            materialType: item.materialType || "",
+            rate:
+              item.rate !== undefined && item.rate !== null
+                ? String(item.rate)
+                : "",
+            hsn: item.hsn || "",
+            gst:
+              item.gst !== undefined && item.gst !== null
+                ? String(item.gst)
+                : "",
+          }));
+          setMaterials(formatted);
+        } else {
+          const formatted = (data.materials || []).map((item) => {
+            const parts = item.split(":");
+            return {
+              materialType: parts[0].trim(),
+              rate: parts[1]?.trim() || "",
+              hsn: "",
+              gst: "",
+            };
+          });
+          setMaterials(formatted);
+        }
       }
     } catch (error) {
       console.log("Fetch Materials Error:", error.message);
@@ -49,6 +82,7 @@ export default function EditMaterialsRateScreen({ route, navigation }) {
   };
 
   useEffect(() => {
+    fetchVendorName();
     fetchMaterials();
   }, []);
 
@@ -59,28 +93,64 @@ export default function EditMaterialsRateScreen({ route, navigation }) {
   };
 
   const addMaterialField = () => {
-    setMaterials([...materials, { materialType: "", rate: "" }]);
+    setMaterials([...materials, { materialType: "", rate: "", hsn: "", gst: "" }]);
   };
 
   const handleSave = async () => {
-    const validMaterials = materials
-      .filter((m) => m.materialType && m.rate !== "")
-      .map((m) => ({
-        materialType: m.materialType.trim(),
-        rate: Number(m.rate),
-      }));
+    const nonEmptyRows = materials.filter(
+      (m) =>
+        m.materialType.trim() !== "" ||
+        String(m.rate).trim() !== "" ||
+        m.hsn.trim() !== "" ||
+        String(m.gst).trim() !== ""
+    );
 
-    if (validMaterials.length === 0) {
+    if (nonEmptyRows.length === 0) {
       setAlertMessage("Please add valid materials");
       setAlertVisible(true);
       return;
     }
+
+    const hasInvalidMaterial = nonEmptyRows.some(
+      (m) =>
+        !m.materialType.trim() ||
+        String(m.rate).trim() === "" ||
+        !Number.isFinite(Number(m.rate)) ||
+        Number(m.rate) < 0 ||
+        !m.hsn.trim() ||
+        String(m.gst).trim() === "" ||
+        !Number.isFinite(Number(m.gst)) ||
+        Number(m.gst) < 0 ||
+        Number(m.gst) > 100
+    );
+
+    if (hasInvalidMaterial) {
+      setAlertMessage(
+        "Please enter valid Material Type, Rate (>= 0), HSN, and GST (0-100) for every material"
+      );
+      setAlertVisible(true);
+      return;
+    }
+
+    if (!vendorName) {
+      setAlertMessage("Vendor information is missing for this region");
+      setAlertVisible(true);
+      return;
+    }
+
+    const validMaterials = nonEmptyRows.map((m) => ({
+      materialType: m.materialType.trim(),
+      rate: Number(m.rate),
+      hsn: m.hsn.trim(),
+      gst: Number(m.gst),
+    }));
 
     try {
       setSaving(true);
 
       const payload = {
         state: stateName,
+        vendorName,
         materials: validMaterials,
       };
 
@@ -167,6 +237,34 @@ export default function EditMaterialsRateScreen({ route, navigation }) {
                       placeholder="Enter rate"
                     />
                     <Text style={styles.unit}>₹ / kg</Text>
+                  </View>
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>HSN Code</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={item.hsn}
+                    onChangeText={(text) =>
+                      handleChange(index, "hsn", text)
+                    }
+                    placeholder="Enter HSN code"
+                  />
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>GST (%)</Text>
+                  <View style={styles.rateRow}>
+                    <TextInput
+                      style={styles.rateInput}
+                      keyboardType="decimal-pad"
+                      value={String(item.gst)}
+                      onChangeText={(text) =>
+                        handleChange(index, "gst", text)
+                      }
+                      placeholder="Enter GST (0-100)"
+                    />
+                    <Text style={styles.unit}>%</Text>
                   </View>
                 </View>
               </View>

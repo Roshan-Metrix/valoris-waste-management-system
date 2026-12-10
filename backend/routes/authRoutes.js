@@ -1,52 +1,52 @@
 import express from 'express';
-import {loginUser,logoutUser, getLoggedInUserDetails, sendPasswordResetOtp, resetPassword, registerAdmin, registerStore, registerManager, changePassword, restrictAnyAdminAccess } from '../controllers/authController.js';
+import { loginUser, logoutUser, getLoggedInUserDetails, sendPasswordResetOtp, resetPassword, registerAdmin, registerStore, registerManager, changePassword, restrictAnyAdminAccess } from '../controllers/authController.js';
 import authMiddleware from '../middlewares/authMiddleware.js';
-import { addMaterialMapping, addMaterialTypeAndRate, deleteMaterialMapping, deleteRegion, getAllAdmins, getAllMaterialsWithRate, getAllRegions, getMaterialMapping } from '../controllers/adminController.js';
+import { addMaterialMapping, addMaterials, deleteMaterialMapping, deleteRegion, getAllAdmins, getAllMaterials, getAllRegions, getMaterialMapping } from '../controllers/adminController.js';
 import { deleteManager, getAllManagers, getManagerProfile, getParticularStoreManagers } from '../controllers/managerController.js';
 import adminMiddleware from '../middlewares/adminMiddleware.js';
-import { deleteStore, editStoreDetails, getAllStores, getStoreProfile} from '../controllers/storeController.js';
+import { deleteStore, editStoreDetails, getAllStores, getStoreProfile } from '../controllers/storeController.js';
 import managerMiddleware from '../middlewares/managerMiddleware.js';
 import { authLimiter } from '../middlewares/rateLimiter.js';
 
 const authRouter = express.Router();
 
 authRouter.get('/', (req, res) => {
-    res.status(200).json({status:'OK', message:'Auth API Endpoint Running...'});
+    res.status(200).json({ status: 'OK', message: 'Auth API Endpoint Running...' });
 });
 
 // ----- App routes -------
 //common routes
-authRouter.post('/login', authLimiter,loginUser);
+authRouter.post('/login', authLimiter, loginUser);
 authRouter.post('/logout', authLimiter, logoutUser);
 authRouter.post('/send-reset-otp', authLimiter, sendPasswordResetOtp);
-authRouter.post('/reset-password',authLimiter, resetPassword);
-authRouter.get('/profile',authMiddleware,getLoggedInUserDetails);
-authRouter.put('/change-password', authLimiter, authMiddleware,changePassword);
+authRouter.post('/reset-password', authLimiter, resetPassword);
+authRouter.get('/profile', authMiddleware, getLoggedInUserDetails);
+authRouter.put('/change-password', authLimiter, authMiddleware, changePassword);
 
 //admin
-authRouter.post('/admin/registerAdmin',adminMiddleware,registerAdmin);
-authRouter.post('/admin/registerStore',adminMiddleware,registerStore);
-authRouter.get('/admin/get-all-stores',adminMiddleware,getAllStores);
-authRouter.get('/admin/get-all-admins',authMiddleware,getAllAdmins);
-authRouter.delete('/admin/delete-store/:storeId',adminMiddleware,deleteStore);
-authRouter.delete('/admin/delete-manager/:managerId',adminMiddleware,deleteManager)
-authRouter.get('/get-all-managers',adminMiddleware,getAllManagers);
-authRouter.patch('/admin/restrict-admin/:adminId',adminMiddleware,restrictAnyAdminAccess);
-authRouter.patch('/admin/edit-store/:storeId',adminMiddleware,editStoreDetails)
+authRouter.post('/admin/registerAdmin', adminMiddleware, registerAdmin);
+authRouter.post('/admin/registerStore', adminMiddleware, registerStore);
+authRouter.get('/admin/get-all-stores', adminMiddleware, getAllStores);
+authRouter.get('/admin/get-all-admins', authMiddleware, getAllAdmins);
+authRouter.delete('/admin/delete-store/:storeId', adminMiddleware, deleteStore);
+authRouter.delete('/admin/delete-manager/:managerId', adminMiddleware, deleteManager)
+authRouter.get('/get-all-managers', adminMiddleware, getAllManagers);
+authRouter.patch('/admin/restrict-admin/:adminId', adminMiddleware, restrictAnyAdminAccess);
+authRouter.patch('/admin/edit-store/:storeId', adminMiddleware, editStoreDetails)
 
 //manager
-authRouter.post('/registerManager',authMiddleware,registerManager);
-authRouter.get('/manager/profile',managerMiddleware,getManagerProfile);
+authRouter.post('/registerManager', authMiddleware, registerManager);
+authRouter.get('/manager/profile', managerMiddleware, getManagerProfile);
 
 // store
-authRouter.get('/manager/get-store-managers/:storeId',authMiddleware,getParticularStoreManagers);
-authRouter.get('/store/profile',authMiddleware,getStoreProfile);
+authRouter.get('/manager/get-store-managers/:storeId', authMiddleware, getParticularStoreManagers);
+authRouter.get('/store/profile', authMiddleware, getStoreProfile);
 
 // materialType and Rate add
-authRouter.post('/admin/add-materials',adminMiddleware,addMaterialTypeAndRate);
-authRouter.get('/get-regions',authMiddleware,getAllRegions);
-authRouter.get('/get-regional-materials/:region/:vendor',authMiddleware,getAllMaterialsWithRate);
-authRouter.delete('/admin/delete-region/:region/:vendor',adminMiddleware,deleteRegion);
+authRouter.post('/admin/add-materials', adminMiddleware, addMaterials);
+authRouter.get('/get-regions', authMiddleware, getAllRegions);
+authRouter.get('/get-regional-materials/:region/:vendor', authMiddleware, getAllMaterials);
+authRouter.delete('/admin/delete-region/:region/:vendor', adminMiddleware, deleteRegion);
 
 // materialMapping routes
 authRouter.post('/add-material-mapping', adminMiddleware, addMaterialMapping);

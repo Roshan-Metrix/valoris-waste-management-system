@@ -20,7 +20,9 @@ const materialRateSchema = new mongoose.Schema(
           required: true,
           trim: true,
         },
-        rate: { type: Number, required: true },
+        rate: { type: Number, required: true, min: 0 },
+        hsn: { type: String, required: true, trim: true },
+        gst: { type: Number, required: true, min: 0, max: 100 }
       },
     ],
     createdBy: {
@@ -32,8 +34,8 @@ const materialRateSchema = new mongoose.Schema(
 );
 
 materialRateSchema.index(
-  {state:1, vendor:1},
-  {unique: true}
+  { state: 1, vendor: 1 },
+  { unique: true }
 )
 
 const materialRateModel =

@@ -36,7 +36,8 @@ export default function ViewRegionScreen({ navigation }) {
   const handleRegionClick = (region) => {
     navigation.navigate("EditMaterialsRateScreen", {
       stateName: region.state,
-      vendorId: region.vendorId
+      vendorId: region.vendorId,
+      vendorName: region.vendor,
     });
   };
 
@@ -75,7 +76,7 @@ export default function ViewRegionScreen({ navigation }) {
           {/* Region List */}
           {regions.map((region) => (
             <TouchableOpacity
-              key={region._id}
+              key={region._id || `${region.vendorId}-${region.state}`}
               style={styles.card}
               onPress={() => handleRegionClick(region)}
               activeOpacity={0.7}

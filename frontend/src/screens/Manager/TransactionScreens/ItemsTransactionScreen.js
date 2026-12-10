@@ -52,12 +52,6 @@ export default function ItemsTransactionScreen({ navigation, route }) {
 
   const vendorId = user?.vendor || "";
 
-  // if(user?.role === "manager"){
-  //   setVendor(user?.vendor);
-  // }else if(user?.role === "store"){
-  // setVendor(user?.vendor);
-  // }
-
   const [token, setToken] = useState(null);
 
   useEffect(() => {
@@ -214,108 +208,107 @@ export default function ItemsTransactionScreen({ navigation, route }) {
     }
   };
 
-const handleAddItem = async () => {
-  if (loading) return;
+  const handleAddItem = async () => {
+    if (loading) return;
 
-  if (!token) {
-    setAlertMessage("Please login again.");
-    setAlertVisible(true);
-    return;
-  }
-
-  if (!materialType) {
-    setAlertMessage("Please select material type!");
-    setAlertVisible(true);
-    return;
-  }
-
-  if (!photo?.uri) {
-    setAlertMessage("Please capture an image first!");
-    setAlertVisible(true);
-    return;
-  }
-
-  let weight = "";
-  let weightSource = "";
-
-  if (enterWeight.trim() !== "") {
-    weight = enterWeight.trim();
-    weightSource = "manually";
-  }
-
-  if (!weight) {
-    setAlertMessage("No weight detected or entered.");
-    setAlertVisible(true);
-    return;
-  }
-
-  try {
-    setLoading(true);
-
-    const resolvedTransactionId = resolveTransactionId();
-
-    if (!resolvedTransactionId) {
-      setAlertMessage("Please create or fetch a transaction first!");
+    if (!token) {
+      setAlertMessage("Please login again.");
       setAlertVisible(true);
       return;
     }
 
-    const formData = new FormData();
-
-    // Expo SDK 57 compatible image upload
-    const imageFile = new File(photo.uri);
-
-    formData.append(
-      "image",
-      imageFile,
-      `item-${Date.now()}.jpg`
-    );
-
-    // Existing backend fields
-    formData.append("materialType", materialType);
-    formData.append("materialRate", String(materialRate));
-    formData.append("weight", String(weight));
-    formData.append("weightSource", weightSource);
-
-    const response = await fetch(
-      `${process.env.EXPO_PUBLIC_BACKEND_URL}/transaction/transaction-items/${resolvedTransactionId}`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        body: formData,
-      }
-    );
-
-    const res = await response.json();
-
-    console.log("Add Item Response:", res);
-
-    if (response.ok && res.success) {
-      setPhoto(null);
-      setMaterialType("");
-      setMaterialRate("");
-      setEnterWeight("");
-
-      await fetchAllItems();
-
-      showSuccessToast();
-    } else {
-      setAlertMessage(res.message || "Item not added.");
+    if (!materialType) {
+      setAlertMessage("Please select material type!");
       setAlertVisible(true);
+      return;
     }
 
-  } catch (err) {
-    console.log("ADD ITEM ERROR:", err);
+    if (!photo?.uri) {
+      setAlertMessage("Please capture an image first!");
+      setAlertVisible(true);
+      return;
+    }
 
-    setAlertMessage(err.message || "Something went wrong!");
-    setAlertVisible(true);
+    let weight = "";
+    let weightSource = "";
 
-  } finally {
-    setLoading(false);
-  }
-};
+    if (enterWeight.trim() !== "") {
+      weight = enterWeight.trim();
+      weightSource = "manually";
+    }
+
+    if (!weight) {
+      setAlertMessage("No weight detected or entered.");
+      setAlertVisible(true);
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const resolvedTransactionId = resolveTransactionId();
+
+      if (!resolvedTransactionId) {
+        setAlertMessage("Please create or fetch a transaction first!");
+        setAlertVisible(true);
+        return;
+      }
+
+      const formData = new FormData();
+
+      const imageFile = new File(photo.uri);
+
+      formData.append(
+        "image",
+        imageFile,
+        `item-${Date.now()}.jpg`
+      );
+
+      // Existing backend fields
+      formData.append("materialType", materialType);
+      formData.append("materialRate", String(materialRate));
+      formData.append("weight", String(weight));
+      formData.append("weightSource", weightSource);
+
+      const response = await fetch(
+        `${process.env.EXPO_PUBLIC_BACKEND_URL}/transaction/transaction-items/${resolvedTransactionId}`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          body: formData,
+        }
+      );
+
+      const res = await response.json();
+
+      console.log("Add Item Response:", res);
+
+      if (response.ok && res.success) {
+        setPhoto(null);
+        setMaterialType("");
+        setMaterialRate("");
+        setEnterWeight("");
+
+        await fetchAllItems();
+
+        showSuccessToast();
+      } else {
+        setAlertMessage(res.message || "Item not added.");
+        setAlertVisible(true);
+      }
+
+    } catch (err) {
+      console.log("ADD ITEM ERROR:", err);
+
+      setAlertMessage(err.message || "Something went wrong!");
+      setAlertVisible(true);
+
+    } finally {
+      setLoading(false);
+    }
+  };
 
 
   useFocusEffect(

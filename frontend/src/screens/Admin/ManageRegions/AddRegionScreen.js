@@ -47,7 +47,7 @@ const MATERIAL_SUGGESTIONS = [
 export default function AddRegionScreen({ navigation }) {
   const [stateName, setStateName] = useState("");
   const [materials, setMaterials] = useState([
-    { materialType: "", rate: "" },
+    { materialType: "", rate: "", hsn: "", gst: "" },
   ]);
 
   const [alertVisible, setAlertVisible] = useState(false);
@@ -64,7 +64,7 @@ export default function AddRegionScreen({ navigation }) {
   const addMaterialField = () => {
     setMaterials((prev) => [
       ...prev,
-      { materialType: "", rate: "" },
+      { materialType: "", rate: "", hsn: "", gst: "" },
     ]);
   };
 
@@ -121,17 +121,29 @@ export default function AddRegionScreen({ navigation }) {
       return;
     }
 
+    if (!vendor) {
+      setAlertMessage("Please select a vendor");
+      setAlertVisible(true);
+      return;
+    }
+
     // Validate every material row
     const hasInvalidMaterial = materials.some(
       (m) =>
         !m.materialType.trim() ||
         m.rate.trim() === "" ||
-        !Number.isFinite(Number(m.rate))
+        !Number.isFinite(Number(m.rate)) ||
+        Number(m.rate) < 0 ||
+        !m.hsn.trim() ||
+        m.gst.trim() === "" ||
+        !Number.isFinite(Number(m.gst)) ||
+        Number(m.gst) < 0 ||
+        Number(m.gst) > 100
     );
 
     if (hasInvalidMaterial) {
       setAlertMessage(
-        "Please enter a valid Material Type and Rate for every material"
+        "Please enter valid Material Type, Rate (>= 0), HSN, and GST (0-100) for every material"
       );
       setAlertVisible(true);
       return;
@@ -140,6 +152,8 @@ export default function AddRegionScreen({ navigation }) {
     const formattedMaterials = materials.map((m) => ({
       materialType: m.materialType.trim(),
       rate: Number(m.rate),
+      hsn: m.hsn.trim(),
+      gst: Number(m.gst),
     }));
 
     try {
@@ -163,7 +177,7 @@ export default function AddRegionScreen({ navigation }) {
         // Reset form
         setStateName("");
         setVendor(null);
-        setMaterials([{ materialType: "", rate: "" }]);
+        setMaterials([{ materialType: "", rate: "", hsn: "", gst: "" }]);
       } else {
         setAlertMessage(
           response.data.message || "Something went wrong"
@@ -358,6 +372,47 @@ export default function AddRegionScreen({ navigation }) {
                 />
 
                 <Text style={styles.unitText}>/ kg</Text>
+              </View>
+
+              {/* HSN Code Input */}
+              <View style={styles.inputBox}>
+                <MaterialIcons
+                  name="receipt-long"
+                  size={22}
+                  color="#2563eb"
+                />
+
+                <TextInput
+                  style={styles.input}
+                  placeholder="HSN Code"
+                  placeholderTextColor="#7e7c7c"
+                  value={item.hsn}
+                  onChangeText={(text) =>
+                    handleMaterialChange(index, "hsn", text)
+                  }
+                />
+              </View>
+
+              {/* GST Input */}
+              <View style={styles.inputBox}>
+                <MaterialIcons
+                  name="percent"
+                  size={22}
+                  color="#2563eb"
+                />
+
+                <TextInput
+                  style={styles.input}
+                  placeholder="GST"
+                  placeholderTextColor="#7e7c7c"
+                  keyboardType="decimal-pad"
+                  value={item.gst}
+                  onChangeText={(text) =>
+                    handleMaterialChange(index, "gst", text)
+                  }
+                />
+
+                <Text style={styles.unitText}>%</Text>
               </View>
 
               {/* Remove Material */}

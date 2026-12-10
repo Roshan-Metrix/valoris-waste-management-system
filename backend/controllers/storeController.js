@@ -16,10 +16,6 @@ export const getStoreProfile = async (req, res) => {
         .json({ success: false, message: "Forbidden Access" });
     }
 
-    // const store = await storeModel
-    //   .findOne({ _id: id })
-    //   .select("-password -__v");
-
     const store = await storeModel
       .findOne({ _id: id })
       .select("_id storeId name storeLocation state contactNumber email isApproved role vendor").lean();
@@ -30,9 +26,9 @@ export const getStoreProfile = async (req, res) => {
         .json({ success: false, message: "Store not found." });
     }
 
-    const vendorName = await vendorModel.findOne({ _id: store.vendor}).select("name").lean();
+    const vendorName = await vendorModel.findOne({ _id: store.vendor }).select("name").lean();
 
-    if(!vendorName){
+    if (!vendorName) {
       return res.status(404).json({ success: false, message: "Vendor not found." });
     }
 
@@ -374,8 +370,8 @@ export const deleteStore = async (req, res) => {
 // only Admin can edit store details --
 export const editStoreDetails = async (req, res) => {
   try {
-    const { storeId } = req.params; 
-    const { name, storeLocation, state, contactNumber, email } = req.body; 
+    const { storeId } = req.params;
+    const { name, storeLocation, state, contactNumber, email } = req.body;
 
     if (!storeId) {
       return res.status(400).json({ success: false, message: "Store ID is required" });
@@ -390,7 +386,7 @@ export const editStoreDetails = async (req, res) => {
 
     const updatedStore = await storeModel
       .findOneAndUpdate(
-        { storeId }, 
+        { storeId },
         { $set: updateData },
         { new: true, select: "-password -__v" }
       )
