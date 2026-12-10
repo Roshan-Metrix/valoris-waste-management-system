@@ -162,6 +162,8 @@ export default function AddManagersScreen({ navigation }) {
               placeholderTextColor="#7e7c7c"
               value={storeId}
               onChangeText={setStoreId}
+              keyboardType="number-pad"
+              maxLength={4}
             />
           </View>
 

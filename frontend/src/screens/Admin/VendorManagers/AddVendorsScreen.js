@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   TextInput,
-  Modal,
   ScrollView,
   Animated,
   KeyboardAvoidingView,
@@ -29,17 +28,11 @@ export default function AddVendorsScreen({ navigation }) {
   const [contactNumber, setContactNumber] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const [showPopup, setShowPopup] = useState(false);
-
   // Dropdown
   const [open, setOpen] = useState(false);
   const [state, setState] = useState(null);
   const [regionItems, setRegionItems] = useState([]);
   const [regionsLoading, setRegionsLoading] = useState(false);
-
-  // Verifier admin fields
-  const [adminEmail, setAdminEmail] = useState("");
-  const [adminPassword, setAdminPassword] = useState("");
 
   const fadeAnim = useRef(new Animated.Value(1)).current;
 
@@ -74,36 +67,32 @@ export default function AddVendorsScreen({ navigation }) {
   const fetchRegions = async () => {
     try {
       setRegionsLoading(true);
+
       const { data } = await api.get("/auth/get-regions");
 
-      if (data.success) {
-        const formatted = data.regions.map((r) => ({
-          label: r,
-          value: r,
-        }));
+      if (data.success && Array.isArray(data.regions)) {
+        const uniqueStates = [
+          ...new Set(data.regions.map((r) => r.state).filter(Boolean)),
+        ];
 
-        setRegionItems(formatted);
+        setRegionItems(
+          uniqueStates.map((region) => ({
+            label: region,
+            value: region,
+          }))
+        );
       }
     } catch (error) {
-      console.log("Fetch Regions Error:", error.message);
+      console.log("Fetch Regions Error:", error);
     } finally {
       setRegionsLoading(false);
     }
   };
 
-  const handleCreate = () => {
+  // Directly create vendor (no admin verification)
+  const handleCreate = async () => {
     if (!name || !email || !state || !vendorLocation || !contactNumber) {
       setAlertMessage("Please fill all fields");
-      setAlertVisible(true);
-      return;
-    }
-    setShowPopup(true);
-  };
-
-  // FINAL CONFIRM -> Verify credentials -> register new manager
-  const handleConfirm = async () => {
-    if (!adminEmail || !adminPassword) {
-      setAlertMessage("Enter your login credentials");
       setAlertVisible(true);
       return;
     }
@@ -111,20 +100,6 @@ export default function AddVendorsScreen({ navigation }) {
     try {
       setLoading(true);
 
-      // Verify admin credentials
-      const verify = await api.post("/auth/login", {
-        email: adminEmail,
-        password: adminPassword,
-      });
-
-      if (!verify.data.success) {
-        setLoading(false);
-        setAlertMessage("Admin verification failed!");
-        setAlertVisible(true);
-        return;
-      }
-
-      // Register new vendor
       const registerRes = await api.post("/vendor/register", {
         name,
         email,
@@ -135,26 +110,23 @@ export default function AddVendorsScreen({ navigation }) {
       });
 
       if (!registerRes.data.success) {
-        setLoading(false);
-        setAlertMessage(registerRes.data.message);
+        setAlertMessage(registerRes.data.message || "Something went wrong");
         setAlertVisible(true);
         return;
-      } else {
-        setAlertMessage("Vendor created successfully!");
-        setAlertVisible(true);
       }
+
+      setAlertMessage("Vendor created successfully!");
+      setAlertVisible(true);
 
       // Reset fields
       setName("");
       setEmail("");
       setPassword(generatePassword());
       setContactNumber("");
-      setState("");
+      setState(null);
       setVendorLocation("");
-      setAdminEmail("");
-      setAdminPassword("");
-      setShowPopup(false);
     } catch (err) {
+      console.log("Create Vendor Error:", err);
       setAlertMessage("Something went wrong!");
       setAlertVisible(true);
     } finally {
@@ -231,8 +203,9 @@ export default function AddVendorsScreen({ navigation }) {
               />
             </View>
 
-            <View style={styles.inputWrapper}>
-              <MaterialIcons name="location-city" size={22} color="#2563eb" />
+            {/* REGION DROPDOWN */}
+            <View style={styles.regionDropdownWrapper}>
+              <MaterialIcons name="location-city" size={20} color="#2563eb" />
               <DropDownPicker
                 open={open}
                 value={state}
@@ -244,12 +217,33 @@ export default function AddVendorsScreen({ navigation }) {
                   regionsLoading ? "Loading regions..." : "Select Region"
                 }
                 loading={regionsLoading}
+                searchable={true}
+                searchPlaceholder="Search region..."
+                searchContainerStyle={{
+                  borderBottomWidth: 1,
+                  borderBottomColor: "#ddd",
+                  padding: 8,
+                }}
+                searchTextInputStyle={{
+                  borderWidth: 1,
+                  borderColor: "#ddd",
+                  borderRadius: 8,
+                  paddingHorizontal: 10,
+                  height: 40,
+                  color: "#333",
+                }}
                 listMode="SCROLLVIEW"
+                maxHeight={180}
+                scrollViewProps={{
+                  nestedScrollEnabled: true,
+                  keyboardShouldPersistTaps: "handled",
+                }}
                 style={styles.dropdown}
                 dropDownContainerStyle={styles.dropdownContainer}
                 textStyle={styles.dropdownText}
-                animationType="slide"
                 arrowIconContainerStyle={styles.arrowIconContainer}
+                zIndex={3000}
+                zIndexInverse={1000}
               />
             </View>
 
@@ -286,58 +280,21 @@ export default function AddVendorsScreen({ navigation }) {
           </View>
 
           <TouchableOpacity
-            style={[styles.createBtn, { marginTop: 13 }]}
+            style={[styles.createBtn, { marginTop: 13, opacity: loading ? 0.7 : 1 }]}
             onPress={handleCreate}
+            disabled={loading}
           >
-            <MaterialIcons name="add" size={22} color="#fff" />
-            <Text style={styles.btnText}>Create Vendor</Text>
+            {loading ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <>
+                <MaterialIcons name="add" size={22} color="#fff" />
+                <Text style={styles.btnText}>Create Vendor</Text>
+              </>
+            )}
           </TouchableOpacity>
         </ScrollView>
 
-        {/* POPUP */}
-        <Modal transparent visible={showPopup} animationType="fade">
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalBox}>
-              <Text style={styles.modalTitle}>Verify Your Identity</Text>
-
-              <TextInput
-                style={styles.input}
-                placeholder="Your Email"
-                placeholderTextColor="#7e7c7c"
-                value={adminEmail}
-                onChangeText={setAdminEmail}
-              />
-
-              <TextInput
-                style={[styles.input, { marginTop: 10 }]}
-                placeholder="Your Password"
-                placeholderTextColor="#7e7c7c"
-                secureTextEntry
-                value={adminPassword}
-                onChangeText={setAdminPassword}
-              />
-
-              <TouchableOpacity
-                style={[styles.submitButton, { opacity: loading ? 0.6 : 1 }]}
-                onPress={loading ? null : handleConfirm}
-                disabled={loading}
-              >
-                {loading ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Text style={styles.submitText}>Confirm & Create Vendor</Text>
-                )}
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.cancelButton}
-                onPress={() => setShowPopup(false)}
-              >
-                <Text style={styles.cancelText}>Cancel</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
         <Alert
           visible={alertVisible}
           message={alertMessage}
@@ -423,32 +380,50 @@ const styles = StyleSheet.create({
     color: "#2563eb",
   },
 
+  regionDropdownWrapper: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#fff",
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#cbd5e1",
+    width: "100%",
+    zIndex: 3000,
+  },
+
   dropdown: {
     flex: 1,
     borderWidth: 0,
     backgroundColor: "transparent",
     minHeight: 40,
+    marginLeft: 0,
+    paddingRight: 12,
   },
 
   dropdownContainer: {
     borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 10,
+    borderColor: "#cbd5e1",
+    borderRadius: 12,
     backgroundColor: "#fff",
-    width: "94%",
-    elevation: 0,
-    shadowColor: "transparent",
-    shadowOpacity: 0,
-    shadowRadius: 0,
+    marginTop: 4,
+    width: "97%",
+    maxHeight: 180,
+    elevation: 8,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
   },
 
   dropdownText: {
-    fontSize: 15,
-    color: "#333",
+    fontSize: 16,
+    color: "#111",
   },
 
   arrowIconContainer: {
-    marginRight: 16,
+    marginRight: 4,
   },
 
   createBtn: {
@@ -462,27 +437,6 @@ const styles = StyleSheet.create({
   },
   btnText: { color: "#fff", fontSize: 17, fontWeight: "600", marginLeft: 8 },
 
-  modalOverlay: {
-    flex: 1,
-    justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.5)",
-    padding: 25,
-  },
-
-  modalBox: {
-    backgroundColor: "#fff",
-    padding: 22,
-    borderRadius: 16,
-  },
-
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#2563eb",
-    textAlign: "center",
-    marginBottom: 18,
-  },
-
   input: {
     backgroundColor: "#fff",
     padding: 14,
@@ -492,23 +446,4 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
 
-  submitButton: {
-    backgroundColor: "#2563eb",
-    padding: 12,
-    borderRadius: 12,
-    marginTop: 18,
-  },
-  submitText: {
-    color: "#fff",
-    textAlign: "center",
-    fontWeight: "600",
-    fontSize: 16,
-  },
-
-  cancelButton: { paddingVertical: 12 },
-  cancelText: {
-    color: "#6b7280",
-    textAlign: "center",
-    fontSize: 15,
-  },
 });

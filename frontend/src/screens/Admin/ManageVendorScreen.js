@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#dbeafe",
     padding: 25,
     borderRadius: 50,
-    marginBottom: 15,
+    marginBottom: 10,
     shadowColor: "#1e40af",
     shadowOpacity: 0.1,
     shadowOffset: { width: 0, height: 2 },
@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: "700",
     color: "#1f2937",
-    marginBottom: 8,
+    marginBottom: 3,
   },
   desc: {
     fontSize: 14,
@@ -158,14 +158,14 @@ const styles = StyleSheet.create({
   // --- Action Cards Container ---
   actionsContainer: {
     width: "100%",
-    paddingTop: 10,
-    gap: 12,
+    paddingTop: 0,
+    gap: 8,
   },
   actionSectionTitle: {
     fontSize: 16,
     fontWeight: "700",
     color: "#4b5563",
-    marginBottom: 8,
+    marginBottom: 5,
     marginLeft: 5,
   },
   // --- New Callout Box Style ---
@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#e0e7ff",
     padding: 16,
     borderRadius: 12,
-    marginTop: 40,
+    marginTop: 20,
     borderLeftWidth: 4,
     borderLeftColor: "#1e40af",
     width: "100%",

@@ -36,11 +36,6 @@ export default function AddStoreScreen({ navigation }) {
   const [regionItems, setRegionItems] = useState([]);
   const [regionsLoading, setRegionsLoading] = useState(false);
 
-  const [vendorOpen, setVendorOpen] = useState(false);
-  const [vendor, setVendor] = useState(null);
-  const [vendorsName, setVendorsName] = useState([]);
-  const [vendorLoading, setVendorLoading] = useState(false);
-
   useEffect(() => {
     setPassword(generatePassword());
   }, []);
@@ -77,8 +72,7 @@ export default function AddStoreScreen({ navigation }) {
       !state ||
       !contactNumber ||
       !email ||
-      !password ||
-      !vendor
+      !password
     ) {
       setAlertMessage("Please fill all field.");
       setAlertVisible(true);
@@ -87,15 +81,25 @@ export default function AddStoreScreen({ navigation }) {
     try {
       setLoading(true);
 
+      const selectedRegion = regionItems.find(
+        (item) => item.value === state
+      );
+
+      if (!selectedRegion) {
+        setAlertMessage("Please select a valid region and vendor.");
+        setAlertVisible(true);
+        return;
+      }
+
       const payload = {
         storeId,
         name,
         storeLocation,
-        state,
+        state: selectedRegion.stateName,
         contactNumber,
         email,
         password,
-        vendorName: vendor,
+        vendorName: selectedRegion.vendorName,
       };
 
       const { data } = await api.post("/auth/admin/registerStore", payload);
@@ -107,10 +111,10 @@ export default function AddStoreScreen({ navigation }) {
         setStoreId("");
         setName("");
         setStoreLocation("");
-        setState("");
+        setState(null);
         setContactNumber("");
         setEmail("");
-        setVendorsName([]);
+        setOpen(false);
       } else {
         setAlertMessage(data.message || "Something went wrong");
         setAlertVisible(true);
@@ -124,49 +128,38 @@ export default function AddStoreScreen({ navigation }) {
     }
   };
 
+
   const fetchRegions = async () => {
     try {
       setRegionsLoading(true);
+
       const { data } = await api.get("/auth/get-regions");
 
-      if (data.success) {
+      if (data.success && Array.isArray(data.regions)) {
         const formatted = data.regions.map((r) => ({
-          label: r,
-          value: r,
+          label: `${r.state} - ${r.vendor}`,
+          value: r.vendorId,
+
+          // Preserve original API details
+          stateName: r.state,
+          vendorName: r.vendor,
+          vendorId: r.vendorId,
         }));
 
         setRegionItems(formatted);
+      } else {
+        setRegionItems([]);
       }
     } catch (error) {
-      console.log("Fetch Regions Error:", error.message);
+      console.log("Fetch Regions Error:", error);
+      setRegionItems([]);
     } finally {
       setRegionsLoading(false);
     }
   };
 
-  const fetchVendors = async () => {
-    try {
-      setVendorLoading(true);
-      const res = await api.get("/vendor/get-all-vendors");
-
-      if (res.data?.success && Array.isArray(res.data.vendors)) {
-        const vendors = res.data.vendors.map((v) => ({
-          label: v.name,
-          value: v.name,
-        }));
-
-        setVendorsName(vendors);
-      }
-    } catch (error) {
-      console.log("Fetch Vendor Error:", error.message);
-    } finally {
-      setVendorLoading(false);
-    }
-  };
-
   useEffect(() => {
     fetchRegions();
-    fetchVendors();
   }, []);
 
   return (
@@ -202,6 +195,8 @@ export default function AddStoreScreen({ navigation }) {
                   value={storeId}
                   onChangeText={setStoreId}
                   style={styles.input}
+                  maxLength={4}
+                  keyboardType="numeric"
                 />
               </View>
 
@@ -227,8 +222,14 @@ export default function AddStoreScreen({ navigation }) {
                 />
               </View>
 
+
               <View style={[styles.inputRow, styles.regionRow]}>
-                <MaterialIcons name="location-city" size={22} color="#2563eb" />
+                <MaterialIcons
+                  name="location-city"
+                  size={22}
+                  color="#2563eb"
+                />
+
                 <DropDownPicker
                   open={open}
                   value={state}
@@ -236,44 +237,52 @@ export default function AddStoreScreen({ navigation }) {
                   setOpen={setOpen}
                   setValue={setState}
                   setItems={setRegionItems}
+
                   placeholder={
-                    regionsLoading ? "Loading regions..." : "Select Region"
+                    regionsLoading
+                      ? "Loading regions..."
+                      : "Select Region - Vendor"
                   }
+
                   loading={regionsLoading}
+
+                  searchable={true}
+                  searchPlaceholder="Search region or vendor..."
+
+                  searchContainerStyle={{
+                    borderBottomWidth: 1,
+                    borderBottomColor: "#ddd",
+                    padding: 8,
+                  }}
+
+                  searchTextInputStyle={{
+                    borderWidth: 1,
+                    borderColor: "#ddd",
+                    borderRadius: 8,
+                    paddingHorizontal: 10,
+                    height: 40,
+                    color: "#333",
+                  }}
+
                   listMode="SCROLLVIEW"
+                  maxHeight={180}
+
+                  scrollViewProps={{
+                    nestedScrollEnabled: true,
+                    keyboardShouldPersistTaps: "handled",
+                  }}
+
                   style={styles.dropdown}
                   dropDownContainerStyle={styles.dropdownContainer}
                   textStyle={styles.dropdownText}
                   animationType="slide"
                   arrowIconContainerStyle={styles.arrowIconContainer}
+
+                  zIndex={3000}
+                  zIndexInverse={1000}
                 />
               </View>
 
-              <View style={[styles.inputRow, styles.vendorRow]}>
-                <MaterialIcons
-                  name="manage-accounts"
-                  size={22}
-                  color="#2563eb"
-                />
-                <DropDownPicker
-                  open={vendorOpen}
-                  value={vendor}
-                  items={vendorsName}
-                  setOpen={setVendorOpen}
-                  setValue={setVendor}
-                  setItems={setVendorsName}
-                  placeholder={
-                    vendorLoading ? "Loading vendors..." : "Select Vendor"
-                  }
-                  loading={vendorLoading}
-                  listMode="SCROLLVIEW"
-                  style={styles.dropdown}
-                  dropDownContainerStyle={styles.dropdownContainer}
-                  textStyle={styles.dropdownText}
-                  animationType="slide"
-                  arrowIconContainerStyle={styles.arrowIconContainer}
-                />
-              </View>
 
               <View style={styles.inputRow}>
                 <MaterialIcons name="call" size={22} color="#2563eb" />
@@ -296,6 +305,7 @@ export default function AddStoreScreen({ navigation }) {
                   value={email}
                   onChangeText={setEmail}
                   style={styles.input}
+                  keyboardType="email-address"
                 />
               </View>
 
@@ -431,14 +441,27 @@ const styles = StyleSheet.create({
     width: "100%",
   },
 
-  regionRow: { zIndex: 2000 },
-  vendorRow: { zIndex: 1000 },
+  regionRow: {
+    zIndex: 3000,
+    borderWidth: 1,
+    borderColor: "#ddd",
+    backgroundColor: "#fff",
+  },
+
+  vendorRow: {
+    zIndex: 2000,
+    borderWidth: 1,
+    borderColor: "#ddd",
+    backgroundColor: "#fff",
+  },
 
   dropdown: {
     flex: 1,
     borderWidth: 0,
     backgroundColor: "transparent",
     minHeight: 40,
+    paddingRight: 8,
+    marginLeft: 2
   },
 
   dropdownContainer: {
@@ -446,11 +469,14 @@ const styles = StyleSheet.create({
     borderColor: "#ddd",
     borderRadius: 10,
     backgroundColor: "#fff",
+    marginTop: 4,
     width: "96%",
-    elevation: 0,
-    shadowColor: "transparent",
-    shadowOpacity: 0,
-    shadowRadius: 0,
+    maxHeight: 180,
+    elevation: 8,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
   },
 
   dropdownText: {
