@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   View,
   Text,
@@ -46,6 +46,10 @@ const MATERIAL_SUGGESTIONS = [
 
 export default function AddRegionScreen({ navigation }) {
   const [stateName, setStateName] = useState("");
+  const [existingStates, setExistingStates] = useState([]);
+  const [statesLoading, setStatesLoading] = useState(false);
+  const [regionDropdownOpen, setRegionDropdownOpen] = useState(false);
+  const [regionSearch, setRegionSearch] = useState("");
   const [materials, setMaterials] = useState([
     { materialType: "", rate: "", hsn: "", gst: "" },
   ]);
@@ -87,31 +91,80 @@ export default function AddRegionScreen({ navigation }) {
     setMaterials((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Fetch vendors
-  const fetchVendors = async () => {
+  // Fetch unassigned vendors
+  const fetchVendors = useCallback(async () => {
     try {
       setVendorLoading(true);
 
-      const res = await api.get("/vendor/get-all-vendors");
+      const res = await api.get("/vendor/get-all-unassign-vendors");
 
       if (res.data?.success && Array.isArray(res.data.vendors)) {
-        const vendors = res.data.vendors.map((v) => ({
-          label: v.name,
-          value: v.name,
-        }));
+        const vendors = res.data.vendors
+          .map((v) => {
+            const vendorName = v.vendorName || v.name || "";
+            return {
+              label: vendorName,
+              value: vendorName,
+            };
+          })
+          .filter((v) => v.value);
 
         setVendorsName(vendors);
+      } else {
+        setVendorsName([]);
       }
     } catch (error) {
       console.log("Fetch Vendor Error:", error.message);
+      setVendorsName([]);
     } finally {
       setVendorLoading(false);
     }
-  };
+  }, []);
+
+  // Fetch existing unique states from /auth/get-regions
+  const fetchExistingStates = useCallback(async () => {
+    try {
+      setStatesLoading(true);
+      const res = await api.get("/auth/get-regions");
+
+      if (res.data?.success && Array.isArray(res.data.regions)) {
+        const uniqueMap = new Map();
+        res.data.regions.forEach((item) => {
+          const raw = typeof item === "string" ? item : item?.state;
+          const trimmed = typeof raw === "string" ? raw.trim() : "";
+          if (!trimmed) return;
+          const key = trimmed.toLowerCase();
+          if (!uniqueMap.has(key)) {
+            uniqueMap.set(key, trimmed);
+          }
+        });
+        setExistingStates(
+          Array.from(uniqueMap.values()).sort((a, b) => a.localeCompare(b))
+        );
+      }
+    } catch (error) {
+      console.log("Fetch Existing States Error:", error.message);
+    } finally {
+      setStatesLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     fetchVendors();
-  }, []);
+    fetchExistingStates();
+  }, [fetchVendors, fetchExistingStates]);
+
+  const filteredStates = useMemo(() => {
+    const q = regionSearch.trim().toLowerCase();
+    if (!q) return existingStates;
+    return existingStates.filter((s) => s.toLowerCase().includes(q));
+  }, [existingStates, regionSearch]);
+
+  const hasExactStateMatch = useMemo(() => {
+    const trimmed = stateName.trim().toLowerCase();
+    if (!trimmed) return false;
+    return existingStates.some((s) => s.toLowerCase() === trimmed);
+  }, [existingStates, stateName]);
 
   // Submit region
   const handleAddRegion = async () => {
@@ -174,10 +227,14 @@ export default function AddRegionScreen({ navigation }) {
         setAlertMessage(response.data.message);
         setAlertVisible(true);
 
-        // Reset form
+        // Reset form & refresh existing states & unassigned vendors list
         setStateName("");
+        setRegionSearch("");
+        setRegionDropdownOpen(false);
         setVendor(null);
         setMaterials([{ materialType: "", rate: "", hsn: "", gst: "" }]);
+        fetchExistingStates();
+        fetchVendors();
       } else {
         setAlertMessage(
           response.data.message || "Something went wrong"
@@ -221,23 +278,155 @@ export default function AddRegionScreen({ navigation }) {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Region Input */}
+        {/* Region Searchable Dropdown + Custom Input */}
         <Text style={styles.sectionTitle}>Region</Text>
 
-        <View style={styles.inputBox}>
-          <MaterialIcons
-            name="map"
-            size={22}
-            color="#2563eb"
-          />
+        <View style={styles.regionComboWrapper}>
+          <View style={styles.regionInputBox}>
+            <MaterialIcons
+              name="map"
+              size={22}
+              color="#2563eb"
+            />
 
-          <TextInput
-            style={styles.input}
-            placeholder="Enter Region Name"
-            placeholderTextColor="#7e7c7c"
-            value={stateName}
-            onChangeText={setStateName}
-          />
+            <TextInput
+              style={styles.input}
+              placeholder="Select or enter Region Name"
+              placeholderTextColor="#7e7c7c"
+              value={stateName}
+              onFocus={() => {
+                setVendorOpen(false);
+                setRegionSearch("");
+                setRegionDropdownOpen(true);
+              }}
+              onChangeText={(text) => {
+                setStateName(text);
+                setRegionSearch(text);
+                setRegionDropdownOpen(true);
+              }}
+            />
+
+            {stateName.length > 0 && (
+              <TouchableOpacity
+                onPress={() => {
+                  setStateName("");
+                  setRegionSearch("");
+                }}
+                style={styles.comboIconBtn}
+              >
+                <MaterialIcons name="close" size={18} color="#64748b" />
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+              onPress={() => {
+                setVendorOpen(false);
+                setRegionSearch("");
+                setRegionDropdownOpen((prev) => !prev);
+              }}
+              style={styles.comboIconBtn}
+            >
+              <MaterialIcons
+                name={regionDropdownOpen ? "expand-less" : "expand-more"}
+                size={24}
+                color="#2563eb"
+              />
+            </TouchableOpacity>
+          </View>
+
+          {regionDropdownOpen && (
+            <View style={styles.regionDropdownCard}>
+              {/* Search inside dropdown */}
+              <View style={styles.regionSearchRow}>
+                <MaterialIcons name="search" size={18} color="#2563eb" />
+                <TextInput
+                  style={styles.regionSearchInput}
+                  placeholder="Search existing state..."
+                  placeholderTextColor="#94a3b8"
+                  value={regionSearch}
+                  onChangeText={setRegionSearch}
+                />
+                {regionSearch.length > 0 && (
+                  <TouchableOpacity onPress={() => setRegionSearch("")}>
+                    <MaterialIcons name="close" size={16} color="#64748b" />
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              <ScrollView
+                style={styles.regionDropdownList}
+                nestedScrollEnabled
+                keyboardShouldPersistTaps="handled"
+              >
+                {statesLoading ? (
+                  <View style={styles.regionDropdownEmpty}>
+                    <ActivityIndicator size="small" color="#2563eb" />
+                  </View>
+                ) : filteredStates.length > 0 ? (
+                  filteredStates.map((st) => {
+                    const isSelected =
+                      stateName.trim().toLowerCase() === st.toLowerCase();
+                    return (
+                      <TouchableOpacity
+                        key={st}
+                        style={[
+                          styles.regionOptionRow,
+                          isSelected && styles.regionOptionRowSelected,
+                        ]}
+                        onPress={() => {
+                          setStateName(st);
+                          setRegionSearch("");
+                          setRegionDropdownOpen(false);
+                        }}
+                      >
+                        <View style={styles.regionOptionLeft}>
+                          <MaterialIcons
+                            name="location-on"
+                            size={16}
+                            color={isSelected ? "#2563eb" : "#94a3b8"}
+                          />
+                          <Text
+                            style={[
+                              styles.regionOptionText,
+                              isSelected && styles.regionOptionTextSelected,
+                            ]}
+                          >
+                            {st}
+                          </Text>
+                        </View>
+                        {isSelected && (
+                          <MaterialIcons
+                            name="check"
+                            size={16}
+                            color="#2563eb"
+                          />
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })
+                ) : (
+                  <Text style={styles.regionEmptyText}>
+                    No matching existing state found.
+                  </Text>
+                )}
+              </ScrollView>
+
+              {stateName.trim().length > 0 && !hasExactStateMatch && (
+                <TouchableOpacity
+                  style={styles.createNewRegionBtn}
+                  onPress={() => {
+                    setStateName(stateName.trim());
+                    setRegionDropdownOpen(false);
+                  }}
+                >
+                  <MaterialIcons name="add" size={16} color="#1d4ed8" />
+                  <Text style={styles.createNewRegionText}>
+                    Use new region &ldquo;{stateName.trim()}&rdquo;
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
         </View>
 
         {/* Vendor Dropdown */}
@@ -252,14 +441,23 @@ export default function AddRegionScreen({ navigation }) {
             open={vendorOpen}
             value={vendor}
             items={vendorsName}
-            setOpen={setVendorOpen}
+            setOpen={(open) => {
+              setRegionDropdownOpen(false);
+              setVendorOpen(open);
+            }}
             setValue={setVendor}
             setItems={setVendorsName}
+            disabled={vendorLoading || vendorsName.length === 0}
             placeholder={
               vendorLoading
                 ? "Loading vendors..."
-                : "Select Vendor"
+                : vendorsName.length === 0
+                  ? "No vendor to assign"
+                  : "Select Vendor"
             }
+            ListEmptyComponent={() => (
+              <Text style={styles.emptyVendorText}>No vendor to assign</Text>
+            )}
             loading={vendorLoading}
             listMode="SCROLLVIEW"
             style={styles.dropdown}
@@ -277,10 +475,10 @@ export default function AddRegionScreen({ navigation }) {
           const filteredSuggestions =
             item.materialType.trim().length > 0
               ? MATERIAL_SUGGESTIONS.filter((suggestion) =>
-                  suggestion
-                    .toLowerCase()
-                    .includes(item.materialType.trim().toLowerCase())
-                )
+                suggestion
+                  .toLowerCase()
+                  .includes(item.materialType.trim().toLowerCase())
+              )
               : [];
 
           return (
@@ -323,7 +521,7 @@ export default function AddRegionScreen({ navigation }) {
                           style={[
                             styles.suggestionChip,
                             item.materialType === suggestion &&
-                              styles.selectedSuggestionChip,
+                            styles.selectedSuggestionChip,
                           ]}
                           onPress={() =>
                             handleSuggestionSelect(
@@ -336,7 +534,7 @@ export default function AddRegionScreen({ navigation }) {
                             style={[
                               styles.suggestionText,
                               item.materialType === suggestion &&
-                                styles.selectedSuggestionText,
+                              styles.selectedSuggestionText,
                             ]}
                           >
                             {suggestion}
@@ -390,6 +588,7 @@ export default function AddRegionScreen({ navigation }) {
                   onChangeText={(text) =>
                     handleMaterialChange(index, "hsn", text)
                   }
+                  keyboardType="number-pad"
                 />
               </View>
 
@@ -536,6 +735,118 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
 
+  regionComboWrapper: {
+    marginBottom: 15,
+  },
+
+  regionInputBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#fff",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    elevation: 3,
+  },
+
+  comboIconBtn: {
+    padding: 4,
+    marginLeft: 2,
+  },
+
+  regionDropdownCard: {
+    marginTop: 6,
+    backgroundColor: "#ffffff",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#cbd5e1",
+    elevation: 4,
+    overflow: "hidden",
+  },
+
+  regionSearchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#f8fafc",
+    borderBottomWidth: 1,
+    borderBottomColor: "#e2e8f0",
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 6,
+  },
+
+  regionSearchInput: {
+    flex: 1,
+    fontSize: 13,
+    color: "#1e293b",
+    paddingVertical: 0,
+  },
+
+  regionDropdownList: {
+    maxHeight: 190,
+  },
+
+  regionDropdownEmpty: {
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+
+  regionOptionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "#f1f5f9",
+  },
+
+  regionOptionRowSelected: {
+    backgroundColor: "#eff6ff",
+  },
+
+  regionOptionLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flex: 1,
+  },
+
+  regionOptionText: {
+    fontSize: 14,
+    color: "#334155",
+  },
+
+  regionOptionTextSelected: {
+    fontWeight: "700",
+    color: "#1d4ed8",
+  },
+
+  regionEmptyText: {
+    fontSize: 12,
+    color: "#64748b",
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+
+  createNewRegionBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#eff6ff",
+    borderTopWidth: 1,
+    borderTopColor: "#dbeafe",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+
+  createNewRegionText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#1d4ed8",
+    flex: 1,
+  },
+
   input: {
     flex: 1,
     marginLeft: 10,
@@ -588,6 +899,14 @@ const styles = StyleSheet.create({
 
   arrowIconContainer: {
     marginRight: 10,
+  },
+
+  emptyVendorText: {
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    fontSize: 13,
+    color: "#64748b",
+    textAlign: "center",
   },
 
   materialCard: {

@@ -54,7 +54,7 @@ export default function ManageRegionScreen({ navigation }) {
 
           <FeatureCard
             title="Add New Region"
-            description="Create a new region and assign initial material type and rates."
+            description="Create a new region or map a vendor to region with materials."
             iconName="add-location"
             iconColor="#22c55e"
             onPress={() => navigation.navigate("AddRegionScreen")}
@@ -70,7 +70,7 @@ export default function ManageRegionScreen({ navigation }) {
 
           <FeatureCard
             title="Remove Region"
-            description="Deactivate or permanently delete a region."
+            description="Permanently delete a assign vendor - region."
             iconName="person-remove"
             iconColor="#ef4444"
             onPress={() => navigation.navigate("RemoveRegionScreen")}

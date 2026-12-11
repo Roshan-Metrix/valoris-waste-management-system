@@ -1,11 +1,17 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  FlatList,
+  ScrollView,
   RefreshControl,
   Modal,
   TextInput,
@@ -15,8 +21,12 @@ import {
 import { MaterialIcons } from "@expo/vector-icons";
 import api from "../../../api/api";
 import Alert from "../../../Components/Alert";
+import { AuthContext } from "../../../context/AuthContext";
 
-export default function RemoveRegionScreen({ navigation }) {
+export default function RemoveRegionScreen({ navigation, route }) {
+  const { user } = useContext(AuthContext);
+  const targetRegionParam = route?.params?.targetRegion;
+
   const [regions, setRegions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -24,9 +34,20 @@ export default function RemoveRegionScreen({ navigation }) {
   // Search filter
   const [search, setSearch] = useState("");
 
-  // Modal & Selection
-  const [selectedRegion, setSelectedRegion] = useState(null);
-  const [modalVisible, setModalVisible] = useState(false);
+  // Collapsible State & Modal Selection
+  const [expandedState, setExpandedState] = useState(
+    typeof targetRegionParam === "string"
+      ? targetRegionParam
+      : targetRegionParam?.state || null
+  );
+  const [selectedRegion, setSelectedRegion] = useState(
+    targetRegionParam && typeof targetRegionParam === "object"
+      ? targetRegionParam
+      : null
+  );
+  const [modalVisible, setModalVisible] = useState(
+    Boolean(targetRegionParam && typeof targetRegionParam === "object")
+  );
 
   // Admin credentials verification
   const [adminEmail, setAdminEmail] = useState("");
@@ -38,146 +59,225 @@ export default function RemoveRegionScreen({ navigation }) {
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertMessage, setAlertMessage] = useState("");
 
-  // FETCH REGIONS
-  const fetchRegions = async () => {
-    try {
-      const { data } = await api.get("/auth/get-regions");
-      if (data?.success && Array.isArray(data.regions)) {
-        setRegions(data.regions);
-      }
-    } catch (error) {
-      setAlertMessage("Failed to fetch regions");
-      setAlertVisible(true);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+  const showAlert = (message) => {
+    setAlertMessage(message);
+    setAlertVisible(true);
   };
+
+  // Autofill current logged-in admin's email if available
+  useEffect(() => {
+    if (user?.email && !adminEmail) {
+      setAdminEmail(user.email);
+    }
+  }, [user, adminEmail]);
+
+  // Sync route params if navigated with a targetRegion
+  useEffect(() => {
+    if (!targetRegionParam) return;
+    if (typeof targetRegionParam === "string") {
+      setExpandedState(targetRegionParam);
+    } else if (typeof targetRegionParam === "object") {
+      setExpandedState(targetRegionParam.state || null);
+      setSelectedRegion(targetRegionParam);
+      setAdminPassword("");
+      setShowPassword(false);
+      setModalVisible(true);
+    }
+  }, [targetRegionParam]);
+
+  // Fetch Regions
+  const fetchRegions = useCallback(
+    async (isRefresh = false) => {
+      try {
+        if (isRefresh) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+        }
+
+        const { data } = await api.get("/auth/get-regions");
+        if (data?.success && Array.isArray(data.regions)) {
+          const normalized = data.regions.map((item, index) => {
+            if (typeof item === "string") {
+              return {
+                _id: `reg-${index}`,
+                state: item,
+                vendor: "Unknown Vendor",
+                vendorId: "",
+              };
+            }
+            return {
+              _id: item._id || `${item.state}-${item.vendorId || index}`,
+              state: item.state || "",
+              vendor: item.vendor || "Unknown Vendor",
+              vendorId: item.vendorId || "",
+            };
+          });
+          setRegions(normalized);
+
+          if (targetRegionParam && typeof targetRegionParam === "string") {
+            const match = normalized.find(
+              (r) =>
+                r.state.toLowerCase() === targetRegionParam.toLowerCase()
+            );
+            if (match) setExpandedState(match.state);
+          }
+        } else {
+          showAlert(data?.message || "Failed to load regions.");
+        }
+      } catch (error) {
+        console.log("Fetch Regions Error:", error.message);
+        showAlert(
+          error?.response?.data?.message || "Failed to fetch regions."
+        );
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [targetRegionParam]
+  );
 
   useEffect(() => {
     fetchRegions();
-  }, []);
+  }, [fetchRegions]);
 
-  // Filtered regions based on search
-  const filteredRegions = useMemo(() => {
+  // Group regions by unique state name
+  const stateGroups = useMemo(() => {
+    const grouped = new Map();
+
+    regions.forEach((region) => {
+      const stateName = region.state?.trim();
+      if (!stateName) return;
+
+      if (!grouped.has(stateName)) {
+        grouped.set(stateName, []);
+      }
+
+      const existing = grouped.get(stateName);
+      const isDuplicateVendor = existing.some(
+        (v) =>
+          (region.vendorId && v.vendorId === region.vendorId) ||
+          (!region.vendorId && v.vendor === region.vendor)
+      );
+      if (!isDuplicateVendor) {
+        existing.push({ ...region, state: stateName });
+      }
+    });
+
+    return Array.from(grouped.entries())
+      .map(([state, vendors]) => ({ state, vendors }))
+      .sort((a, b) => a.state.localeCompare(b.state));
+  }, [regions]);
+
+  // Filtered unique state groups based on search
+  const filteredStateGroups = useMemo(() => {
     const query = search.trim().toLowerCase();
+    if (!query) return stateGroups;
 
-    if (!query) return regions;
+    return stateGroups
+      .map((group) => {
+        if (group.state.toLowerCase().includes(query)) {
+          return group;
+        }
+        const matchingVendors = group.vendors.filter((v) =>
+          v.vendor?.toLowerCase().includes(query)
+        );
+        if (matchingVendors.length === 0) return null;
+        return { ...group, vendors: matchingVendors };
+      })
+      .filter(Boolean);
+  }, [stateGroups, search]);
 
-    return regions.filter(
-      (item) =>
-        item.vendor?.toLowerCase().includes(query) ||
-        item.state?.toLowerCase().includes(query),
-    );
-  }, [regions, search]);
+  const handleToggleState = (stateName) => {
+    setExpandedState((prev) => (prev === stateName ? null : stateName));
+  };
 
   // Open delete modal for a region
   const handleOpenDeleteModal = (region) => {
     setSelectedRegion(region);
-    setAdminEmail("");
+    if (user?.email && !adminEmail) {
+      setAdminEmail(user.email);
+    }
     setAdminPassword("");
     setShowPassword(false);
     setModalVisible(true);
   };
 
-  // DELETE REGION HANDLER
+  const handleCloseModal = () => {
+    if (deleting) return;
+    setModalVisible(false);
+    setSelectedRegion(null);
+    setAdminPassword("");
+  };
+
+  // Delete Region Handler
   const confirmDeleteRegion = async () => {
-    if (!adminEmail.trim() || !adminPassword.trim()) {
-      setAlertMessage("Please enter your admin credentials");
-      setAlertVisible(true);
+    if (!selectedRegion) return;
+
+    if (!adminEmail.trim()) {
+      showAlert("Please enter your admin email for confirmation.");
+      return;
+    }
+
+    if (!adminPassword.trim()) {
+      showAlert("Please enter your admin password for verification.");
       return;
     }
 
     try {
       setDeleting(true);
 
-      // VERIFY ADMIN
+      // 1. Verify Admin Credentials
       const verify = await api.post("/auth/login", {
         email: adminEmail.trim(),
         password: adminPassword,
       });
 
       if (!verify.data?.success) {
-        setDeleting(false);
-        setAlertMessage("Admin verification failed! Check your credentials.");
-        setAlertVisible(true);
+        showAlert("Admin verification failed! Check your credentials.");
         return;
       }
 
-      // DELETE REGION
-      const deleteRes = await api.delete(
-        `/auth/admin/delete-region/${encodeURIComponent(
-          selectedRegion.state,
-        )}/${encodeURIComponent(selectedRegion.vendorId)}`,
-      );
+      // 2. Delete Region by State & Vendor ID
+      const deleteUrl = selectedRegion.vendorId
+        ? `/auth/admin/delete-region/${encodeURIComponent(
+          selectedRegion.state
+        )}/${encodeURIComponent(selectedRegion.vendorId)}`
+        : `/auth/admin/delete-region/${encodeURIComponent(
+          selectedRegion.state
+        )}`;
+
+      const deleteRes = await api.delete(deleteUrl);
 
       if (!deleteRes.data?.success) {
-        setAlertMessage(deleteRes.data?.message || "Region delete failed");
-        setAlertVisible(true);
+        showAlert(deleteRes.data?.message || "Region delete failed.");
         return;
       }
 
-      // Update frontend state
       setRegions((prev) =>
         prev.filter(
           (item) =>
             !(
               item.state === selectedRegion.state &&
               item.vendorId === selectedRegion.vendorId
-            ),
-        ),
+            )
+        )
       );
 
+      const deletedLabel = `${selectedRegion.vendor} - ${selectedRegion.state}`;
       setModalVisible(false);
-      setAdminEmail("");
+      setSelectedRegion(null);
       setAdminPassword("");
-
-      setAlertMessage(
-        `${selectedRegion.vendor} - ${selectedRegion.state} deleted successfully!`,
-      );
-      setAlertVisible(true);
+      showAlert(`${deletedLabel} deleted successfully!`);
     } catch (err) {
       const errMsg =
         err?.response?.data?.message || "Something went wrong while deleting!";
-      setAlertMessage(errMsg);
-      setAlertVisible(true);
+      showAlert(errMsg);
     } finally {
       setDeleting(false);
     }
   };
-
-  // RENDER REGION CARD
-  const renderItem = ({ item }) => (
-    <View style={styles.card}>
-      <View style={styles.cardContent}>
-        <View style={styles.iconCircle}>
-          <MaterialIcons name="business" size={24} color="#2563eb" />
-        </View>
-
-        <View style={styles.regionInfo}>
-          {/* Vendor Name */}
-          <Text style={styles.regionName} numberOfLines={1}>
-            {item.vendor || "Unknown Vendor"}
-          </Text>
-
-          {/* State Name */}
-          <View style={styles.stateRow}>
-            <MaterialIcons name="location-on" size={15} color="#64748b" />
-            <Text style={styles.regionSub}>{item.state}</Text>
-          </View>
-        </View>
-
-        <TouchableOpacity
-          style={styles.removeButton}
-          onPress={() => handleOpenDeleteModal(item)}
-          activeOpacity={0.8}
-        >
-          <MaterialIcons name="delete-outline" size={18} color="#ffffff" />
-          <Text style={styles.removeText}>Remove</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
 
   return (
     <View style={styles.container}>
@@ -185,99 +285,228 @@ export default function RemoveRegionScreen({ navigation }) {
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
-          style={styles.backButton}
+          style={styles.headerIconBtn}
         >
-          <MaterialIcons name="arrow-back" size={26} color="#2563eb" />
+          <MaterialIcons name="arrow-back" size={24} color="#1e40af" />
         </TouchableOpacity>
+
         <Text style={styles.headerTitle}>Remove Region</Text>
-        <View style={{ width: 26 }} />
+
+        <TouchableOpacity
+          onPress={() => fetchRegions(true)}
+          style={styles.headerIconBtn}
+          disabled={loading || refreshing}
+        >
+          <MaterialIcons name="refresh" size={24} color="#2563eb" />
+        </TouchableOpacity>
       </View>
 
       {/* BODY CONTENT */}
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#2563eb" />
+          <ActivityIndicator size="large" color="#dc2626" />
           <Text style={styles.loadingText}>Loading regions...</Text>
         </View>
       ) : (
-        <FlatList
-          data={filteredRegions}
-          keyExtractor={(item) => `${item.vendorId}-${item.state}`}
-          renderItem={renderItem}
+        <ScrollView
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => {
-                setRefreshing(true);
-                fetchRegions();
-              }}
-              colors={["#2563eb"]}
+              onRefresh={() => fetchRegions(true)}
+              colors={["#dc2626"]}
             />
           }
-          ListHeaderComponent={
-            <View style={styles.headerSection}>
-              {/* Summary Stats Card */}
-              <View style={styles.countCard}>
-                <View style={styles.countIconCircle}>
-                  <MaterialIcons name="map" size={30} color="#2563eb" />
-                </View>
-                <View style={styles.countInfo}>
-                  <Text style={styles.countLabel}>Total Active Regions</Text>
-                  <Text style={styles.countNumber}>{regions.length}</Text>
-                </View>
-              </View>
+        >
 
-              {/* Warning Notice Banner */}
-              <View style={styles.noticeBanner}>
-                <MaterialIcons name="info-outline" size={20} color="#d97706" />
-                <Text style={styles.noticeText}>
-                  Deleting a region will permanently remove all associated
-                  material rates and configurations.
-                </Text>
-              </View>
-
-              {/* Search Box */}
-              {regions.length > 0 && (
-                <View style={styles.searchBox}>
-                  <MaterialIcons name="search" size={22} color="#2563eb" />
-                  <TextInput
-                    style={styles.searchInput}
-                    placeholder="Search vendor or state..."
-                    placeholderTextColor="#94a3b8"
-                    value={search}
-                    onChangeText={setSearch}
-                  />
-                  {search.length > 0 && (
-                    <TouchableOpacity onPress={() => setSearch("")}>
-                      <MaterialIcons name="close" size={20} color="#64748b" />
-                    </TouchableOpacity>
-                  )}
-                </View>
-              )}
+          {/* Summary Stats Card */}
+          <View style={styles.countCard}>
+            <View style={styles.countIconCircle}>
+              <MaterialIcons name="location-on" size={28} color="#dc2626" />
             </View>
-          }
-          ListEmptyComponent={
+            <View style={styles.countInfo}>
+              <Text style={styles.countLabel}>TOTAL ACTIVE REGIONS</Text>
+              <Text style={styles.countNumber}>{stateGroups.length}</Text>
+            </View>
+          </View>
+
+          {/* Warning Notice Banner */}
+          <View style={styles.noticeBanner}>
+            <MaterialIcons name="warning" size={20} color="#d97706" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.noticeTitle}>High Impact Action</Text>
+              <Text style={styles.noticeText}>
+                Deleting an operational region will permanently remove all
+                associated material rate configurations and requires admin
+                verification.
+              </Text>
+            </View>
+          </View>
+
+          {/* Search Box */}
+          <View style={styles.searchBox}>
+            <MaterialIcons name="search" size={22} color="#64748b" />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Filter by state or vendor..."
+              placeholderTextColor="#94a3b8"
+              value={search}
+              onChangeText={setSearch}
+            />
+            {search.length > 0 && (
+              <TouchableOpacity
+                onPress={() => setSearch("")}
+                style={styles.clearSearchBtn}
+              >
+                <MaterialIcons name="close" size={18} color="#64748b" />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Grouped State Cards */}
+          {filteredStateGroups.length === 0 ? (
             <View style={styles.emptyStateContainer}>
               <View style={styles.emptyIconCircle}>
                 <MaterialIcons
-                  name={search ? "search-off" : "map"}
-                  size={46}
+                  name={search.trim() ? "search-off" : "map"}
+                  size={40}
                   color="#94a3b8"
                 />
               </View>
               <Text style={styles.emptyTitle}>
-                {search ? "No Matching Regions" : "No Regions Available"}
+                {search.trim() ? "No Matching Regions" : "No Regions Found"}
               </Text>
               <Text style={styles.emptyDesc}>
-                {search
-                  ? `No regions found matching "${search}". Try another keyword.`
-                  : "There are currently no regions registered in the system."}
+                {search.trim()
+                  ? `No region matches "${search.trim()}". Try another keyword.`
+                  : "No operational regions are registered."}
               </Text>
             </View>
-          }
-        />
+          ) : (
+            filteredStateGroups.map((group) => {
+              const isExpanded = expandedState === group.state;
+
+              return (
+                <View
+                  key={group.state}
+                  style={[
+                    styles.stateCard,
+                    isExpanded && styles.stateCardExpanded,
+                  ]}
+                >
+                  {/* Unique State Header */}
+                  <TouchableOpacity
+                    style={styles.stateHeader}
+                    onPress={() => handleToggleState(group.state)}
+                    activeOpacity={0.75}
+                  >
+                    <View style={styles.stateHeaderLeft}>
+                      <View style={styles.stateIconCircle}>
+                        <MaterialIcons
+                          name="location-on"
+                          size={22}
+                          color="#dc2626"
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.stateTitle} numberOfLines={1}>
+                          {group.state}
+                        </Text>
+                        <View style={styles.stateMetaRow}>
+                          <MaterialIcons
+                            name="business"
+                            size={14}
+                            color="#64748b"
+                          />
+                          <Text style={styles.vendorCountText}>
+                            {group.vendors.length}{" "}
+                            {group.vendors.length === 1 ? "Vendor" : "Vendors"}
+                          </Text>
+                          <Text style={styles.metaDot}>•</Text>
+                          <Text style={styles.toggleHintText}>
+                            {isExpanded
+                              ? "Hide Vendors"
+                              : "Linked Vendors"}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+
+                    <MaterialIcons
+                      name={isExpanded ? "expand-less" : "expand-more"}
+                      size={24}
+                      color={isExpanded ? "#dc2626" : "#64748b"}
+                    />
+                  </TouchableOpacity>
+
+                  {/* Linked Vendors under this State */}
+                  {isExpanded && (
+                    <View style={styles.vendorsSection}>
+                      <View style={styles.vendorsSectionHeader}>
+                        <MaterialIcons
+                          name="business"
+                          size={16}
+                          color="#dc2626"
+                        />
+                        <Text style={styles.vendorsSectionTitle}>
+                          LINKED VENDORS IN {group.state.toUpperCase()} (
+                          {group.vendors.length})
+                        </Text>
+                      </View>
+
+                      {group.vendors.map((region, vIdx) => (
+                        <View
+                          key={`${region.vendorId || region.vendor}-${region.state
+                            }-${vIdx}`}
+                          style={styles.vendorRowCard}
+                        >
+                          <View style={styles.vendorInfoLeft}>
+                            <View style={styles.vendorIconBox}>
+                              <MaterialIcons
+                                name="business"
+                                size={18}
+                                color="#2563eb"
+                              />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <Text
+                                style={styles.vendorName}
+                                numberOfLines={1}
+                              >
+                                {region.vendor || "Unknown Vendor"}
+                              </Text>
+                              <Text
+                                style={styles.vendorStateSub}
+                                numberOfLines={1}
+                              >
+                                {region.state}
+                              </Text>
+                            </View>
+                          </View>
+
+                          <TouchableOpacity
+                            style={styles.removeButton}
+                            onPress={() => handleOpenDeleteModal(region)}
+                            activeOpacity={0.8}
+                          >
+                            <MaterialIcons
+                              name="delete-forever"
+                              size={16}
+                              color="#ffffff"
+                            />
+                            <Text style={styles.removeText}>Remove</Text>
+                          </TouchableOpacity>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              );
+            })
+          )}
+        </ScrollView>
       )}
 
       {/* CREDENTIAL VERIFICATION MODAL */}
@@ -285,7 +514,7 @@ export default function RemoveRegionScreen({ navigation }) {
         visible={modalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setModalVisible(false)}
+        onRequestClose={handleCloseModal}
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -294,28 +523,30 @@ export default function RemoveRegionScreen({ navigation }) {
           <View style={styles.modalContainer}>
             {/* Security Icon Badge */}
             <View style={styles.modalSecurityBadge}>
-              <MaterialIcons name="security" size={32} color="#dc2626" />
+              <MaterialIcons name="security" size={30} color="#dc2626" />
             </View>
 
             <Text style={styles.modalTitle}>Admin Authorization</Text>
             <Text style={styles.modalSubtitle}>
-              Please verify your administrator credentials to proceed with this
-              permanent action.
+              Please verify your admin credentials to authorize this action. This
+              will permanently delete the region and its associated material rate
+              settings.
             </Text>
 
             {/* Target Region Highlight Card */}
             <View style={styles.targetRegionCard}>
-              <Text style={styles.targetRegionLabel}>Region to Delete:</Text>
+              <Text style={styles.targetRegionLabel}>
+                TARGET CONFIGURATION TO REMOVE:
+              </Text>
 
               <Text style={styles.targetRegionName}>
-                {selectedRegion?.vendor}
+                {selectedRegion?.vendor || "Unknown Vendor"}
               </Text>
 
               <View style={styles.targetRegionRow}>
-                <MaterialIcons name="location-on" size={16} color="#dc2626" />
-
+                <MaterialIcons name="location-on" size={15} color="#dc2626" />
                 <Text style={styles.targetRegionState}>
-                  {selectedRegion?.state}
+                  State: {selectedRegion?.state}
                 </Text>
               </View>
             </View>
@@ -331,6 +562,7 @@ export default function RemoveRegionScreen({ navigation }) {
                 onChangeText={setAdminEmail}
                 autoCapitalize="none"
                 keyboardType="email-address"
+                editable={!deleting}
               />
             </View>
 
@@ -344,10 +576,12 @@ export default function RemoveRegionScreen({ navigation }) {
                 value={adminPassword}
                 onChangeText={setAdminPassword}
                 secureTextEntry={!showPassword}
+                editable={!deleting}
               />
               <TouchableOpacity
                 onPress={() => setShowPassword(!showPassword)}
                 style={styles.eyeButton}
+                disabled={deleting}
               >
                 <MaterialIcons
                   name={showPassword ? "visibility-off" : "visibility"}
@@ -387,7 +621,7 @@ export default function RemoveRegionScreen({ navigation }) {
 
             {/* Cancel Button */}
             <TouchableOpacity
-              onPress={() => setModalVisible(false)}
+              onPress={handleCloseModal}
               style={styles.cancelButton}
               disabled={deleting}
             >
@@ -426,7 +660,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     shadowRadius: 6,
   },
-  backButton: {
+  headerIconBtn: {
     padding: 4,
   },
   headerTitle: {
@@ -435,14 +669,14 @@ const styles = StyleSheet.create({
     color: "#1e40af",
   },
   loadingContainer: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 60,
   },
   loadingText: {
     marginTop: 12,
     fontSize: 15,
-    color: "#2563eb",
+    color: "#dc2626",
     fontWeight: "600",
   },
   listContent: {
@@ -450,58 +684,60 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 40,
   },
-  headerSection: {
-    marginBottom: 14,
-  },
   countCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: "#fff1f2",
     borderRadius: 16,
     padding: 16,
     flexDirection: "row",
     alignItems: "center",
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: "#ffe4e6",
     marginBottom: 12,
+    gap: 14,
   },
   countIconCircle: {
-    backgroundColor: "#dbeafe",
-    padding: 12,
-    borderRadius: 30,
-    marginRight: 14,
+    backgroundColor: "#ffffff",
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    elevation: 2,
   },
   countInfo: {
     flex: 1,
   },
   countLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#4b5563",
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    color: "#64748b",
   },
   countNumber: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: "900",
-    color: "#1e40af",
+    color: "#be123c",
     marginTop: 2,
   },
   noticeBanner: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     backgroundColor: "#fffbeb",
     borderWidth: 1,
     borderColor: "#fde68a",
     paddingVertical: 10,
     paddingHorizontal: 14,
-    borderRadius: 12,
+    borderRadius: 14,
     gap: 10,
     marginBottom: 12,
   },
+  noticeTitle: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#92400e",
+    marginBottom: 2,
+  },
   noticeText: {
-    flex: 1,
     fontSize: 12,
     color: "#92400e",
     lineHeight: 17,
@@ -513,91 +749,171 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: "#e2e8f0",
     elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.04,
-    shadowOffset: { width: 0, height: 1 },
-    shadowRadius: 3,
+    marginBottom: 16,
   },
   searchInput: {
     flex: 1,
     fontSize: 14,
     color: "#1f2937",
     marginLeft: 8,
+    paddingVertical: 0,
   },
-  card: {
+  clearSearchBtn: {
+    padding: 4,
+  },
+  stateCard: {
     backgroundColor: "#ffffff",
-    borderRadius: 14,
-    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
     marginBottom: 12,
     elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
+    overflow: "hidden",
   },
-  cardContent: {
+  stateCardExpanded: {
+    borderColor: "#fda4af",
+  },
+  stateHeader: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
+    padding: 14,
+    gap: 10,
   },
-  iconCircle: {
-    backgroundColor: "#eff6ff",
-    padding: 10,
-    borderRadius: 24,
-    marginRight: 12,
-    borderWidth: 1,
-    borderColor: "#bfdbfe",
-  },
-  regionInfo: {
+  stateHeaderLeft: {
+    flexDirection: "row",
+    alignItems: "center",
     flex: 1,
-    marginRight: 10,
+    gap: 12,
+  },
+  stateIconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: "#fff1f2",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stateTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#0f172a",
+  },
+  stateMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 4,
+    marginTop: 3,
+  },
+  vendorCountText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#334155",
+  },
+  metaDot: {
+    fontSize: 12,
+    color: "#cbd5e1",
+  },
+  toggleHintText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#e11d48",
+  },
+  vendorsSection: {
+    borderTopWidth: 1,
+    borderTopColor: "#f1f5f9",
+    backgroundColor: "#f8fafc",
+    padding: 12,
+    gap: 10,
+  },
+  vendorsSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  vendorsSectionTitle: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+    color: "#334155",
+  },
+  vendorRowCard: {
+    backgroundColor: "#ffffff",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    padding: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  vendorInfoLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  vendorIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: "#eff6ff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  vendorName: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#0f172a",
+  },
+  vendorStateSub: {
+    fontSize: 12,
+    color: "#64748b",
+    marginTop: 1,
   },
   removeButton: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#dc2626",
+    backgroundColor: "#e11d48",
     paddingVertical: 8,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 10,
     gap: 5,
     elevation: 2,
-    shadowColor: "#dc2626",
-    shadowOpacity: 0.2,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
   },
   removeText: {
     color: "#ffffff",
     fontWeight: "700",
-    fontSize: 13,
+    fontSize: 12,
   },
   emptyStateContainer: {
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 45,
+    paddingVertical: 40,
     backgroundColor: "#ffffff",
     borderRadius: 16,
     paddingHorizontal: 20,
-    marginTop: 10,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderStyle: "dashed",
+    borderColor: "#cbd5e1",
   },
   emptyIconCircle: {
     backgroundColor: "#f1f5f9",
-    padding: 18,
+    padding: 16,
     borderRadius: 50,
     marginBottom: 12,
   },
   emptyTitle: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "700",
     color: "#1e293b",
-    marginBottom: 6,
+    marginBottom: 4,
   },
   emptyDesc: {
     fontSize: 13,
@@ -608,23 +924,19 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: "rgba(15,23,42,0.5)",
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 20,
   },
   modalContainer: {
     width: "100%",
-    maxWidth: 350,
+    maxWidth: 360,
     backgroundColor: "#ffffff",
     borderRadius: 20,
     padding: 22,
     alignItems: "center",
     elevation: 8,
-    shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 8,
   },
   modalSecurityBadge: {
     backgroundColor: "#fee2e2",
@@ -640,31 +952,43 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   modalSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: "#64748b",
     textAlign: "center",
     lineHeight: 18,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   targetRegionCard: {
     width: "100%",
     backgroundColor: "#fef2f2",
     borderWidth: 1,
     borderColor: "#fecaca",
-    borderRadius: 10,
-    padding: 10,
-    marginBottom: 16,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
   },
   targetRegionLabel: {
-    fontSize: 11,
-    fontWeight: "600",
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.4,
     color: "#991b1b",
-    marginBottom: 2,
+    marginBottom: 3,
+  },
+  targetRegionName: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#881337",
+    marginBottom: 4,
   },
   targetRegionRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
+  },
+  targetRegionState: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#991b1b",
   },
   inputWrapper: {
     flexDirection: "row",
@@ -676,7 +1000,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     marginBottom: 12,
     width: "100%",
-    height: 48,
+    height: 46,
   },
   input: {
     flex: 1,
@@ -692,23 +1016,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#dc2626",
+    backgroundColor: "#e11d48",
     width: "100%",
     paddingVertical: 13,
     borderRadius: 11,
-    marginTop: 6,
+    marginTop: 4,
     marginBottom: 10,
     gap: 6,
     elevation: 3,
-    shadowColor: "#dc2626",
-    shadowOpacity: 0.25,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 5,
   },
   confirmText: {
     color: "#ffffff",
     fontWeight: "700",
-    fontSize: 15,
+    fontSize: 14,
   },
   cancelButton: {
     paddingVertical: 8,
@@ -719,36 +1039,5 @@ const styles = StyleSheet.create({
     color: "#64748b",
     fontWeight: "600",
     fontSize: 14,
-  },
-  regionName: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#1e293b",
-  },
-
-  stateRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 5,
-  },
-
-  regionSub: {
-    fontSize: 13,
-    color: "#64748b",
-    marginLeft: 3,
-    fontWeight: "500",
-  },
-
-  targetRegionName: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#b91c1c",
-    marginBottom: 5,
-  },
-
-  targetRegionState: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#991b1b",
   },
 });
