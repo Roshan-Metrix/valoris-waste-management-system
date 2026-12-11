@@ -17,7 +17,6 @@ const DataAnalysisScreen = () => {
   const navigation = useNavigation();
 
   const [stores, setStores] = useState([]);
-  const [filteredStores, setFilteredStores] = useState([]);
   const [search, setSearch] = useState("");
 
   const [stats, setStats] = useState({
@@ -33,22 +32,31 @@ const DataAnalysisScreen = () => {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchStores = async (pageNumber = 1, refresh = false) => {
+  const fetchStores = async (
+    pageNumber = 1,
+    searchText = "",
+    refresh = false
+  ) => {
     try {
       setLoading(true);
 
       const { data } = await api.get(
-        `/transaction/get-stores-total-transactions?page=${pageNumber}&limit=${LIMIT}`
+        `/transaction/get-stores-total-transactions`,
+        {
+          params: {
+            page: pageNumber,
+            limit: LIMIT,
+            search: searchText.trim(),
+          },
+        }
       );
 
       if (data.success) {
-        if (refresh || pageNumber === 1) {
-          setStores(data.stores);
-          setFilteredStores(data.stores);
-        } else {
-          setStores((prev) => [...prev, ...data.stores]);
-          setFilteredStores((prev) => [...prev, ...data.stores]);
-        }
+        setStores((prev) =>
+          pageNumber === 1 || refresh
+            ? data.stores
+            : [...prev, ...data.stores]
+        );
 
         setStats({
           totalStores: data.totalStores,
@@ -57,6 +65,7 @@ const DataAnalysisScreen = () => {
         });
 
         setHasMore(data.hasMore);
+        setPage(pageNumber);
       }
     } catch (err) {
       console.log("Fetch stores error:", err.message);
@@ -67,35 +76,25 @@ const DataAnalysisScreen = () => {
   };
 
   useEffect(() => {
-    fetchStores(page);
-  }, [page]);
+    fetchStores(1, "");
+  }, []);
+
+  const handleSearch = (text) => {
+    setSearch(text);
+    fetchStores(1, text, true);
+  };
 
   const handleLoadMore = () => {
     if (hasMore && !loading) {
-      setPage((prev) => prev + 1);
+      fetchStores(page + 1, search);
     }
   };
 
   const handleRefresh = () => {
     setRefreshing(true);
-    setPage(1);
-    fetchStores(1, true);
+    fetchStores(1, search, true);
   };
 
-  const handleSearch = (text) => {
-    setSearch(text);
-
-    if (!text) {
-      setFilteredStores(stores);
-      return;
-    }
-
-    const filtered = stores.filter((store) =>
-      store.storeName.toLowerCase().includes(text.toLowerCase())
-    );
-
-    setFilteredStores(filtered);
-  };
 
   return (
     <View style={styles.container}>
@@ -148,21 +147,21 @@ const DataAnalysisScreen = () => {
           <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
         }
       >
-        {filteredStores.length === 0 && !loading && (
+        {stores.length === 0 && !loading && (
           <Text style={styles.emptyText}>No stores found</Text>
         )}
 
-        {filteredStores.map((store, index) => (
-            <TouchableOpacity
-                  key={index}
-                  activeOpacity={0.8}
-                  onPress={() =>
-                    navigation.navigate("AllTransactionsScreen", {
-                      storeId: store.storeId,
-                    })
-                  }
-                  style={styles.card}
-                >
+        {stores.map((store, index) => (
+          <TouchableOpacity
+            key={index}
+            activeOpacity={0.8}
+            onPress={() =>
+              navigation.navigate("AllTransactionsScreen", {
+                storeId: store.storeId,
+              })
+            }
+            style={styles.card}
+          >
             <View style={styles.cardHeader}>
               <MaterialIcons name="store" size={22} color="#2563eb" />
               <Text style={styles.storeName}>{store.storeName}</Text>
@@ -189,12 +188,12 @@ const DataAnalysisScreen = () => {
                 Transactions: {store.transactionCount}
               </Text>
             </View>
-            </TouchableOpacity>
+          </TouchableOpacity>
         ))}
 
         {loading && <ActivityIndicator size="large" color="#2563eb" />}
 
-        {hasMore && !loading && filteredStores.length > 0 && (
+        {hasMore && !loading && stores.length > 0 && (
           <TouchableOpacity style={styles.loadMoreBtn} onPress={handleLoadMore}>
             <Text style={styles.loadMoreText}>Load More</Text>
           </TouchableOpacity>

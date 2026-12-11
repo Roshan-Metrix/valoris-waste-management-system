@@ -78,8 +78,7 @@ export default function ManageVendorScreen({ navigation }) {
         <View style={styles.calloutBox}>
           <MaterialIcons name="security" size={22} color="#1e40af" />
           <Text style={styles.calloutText}>
-            Administrative access is required to modify user promotion status
-            and security roles.
+            Vendors are access to Web Dashboard with their credentials.Kindly make sure you input right datas.
           </Text>
         </View>
       </ScrollView>

@@ -79,18 +79,6 @@ export default function ManageAdminScreen({ navigation }) {
           />
         </View>
 
-        {/* Info Section - Styled as a prominent Callout */}
-        <View style={styles.calloutBox}>
-          <MaterialIcons
-            name="admin-panel-settings"
-            size={22}
-            color="#1e40af"
-          />
-          <Text style={styles.calloutText}>
-            Administrative privileges grant full, unrestricted control over user
-            roles, settings, and application data.
-          </Text>
-        </View>
       </ScrollView>
       <Alert
         visible={alertVisible}
@@ -143,7 +131,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#dbeafe",
     padding: 25,
     borderRadius: 50,
-    marginBottom: 15,
+    marginBottom: 8,
     shadowColor: "#1e40af",
     shadowOpacity: 0.1,
     shadowOffset: { width: 0, height: 2 },
@@ -172,26 +160,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
     color: "#4b5563",
-    marginBottom: 8,
+    marginBottom: 6,
     marginLeft: 5,
-  },
-  // --- Callout Box Style (Info Section) ---
-  calloutBox: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    backgroundColor: "#e0e7ff",
-    padding: 16,
-    borderRadius: 12,
-    marginTop: 40,
-    borderLeftWidth: 4,
-    borderLeftColor: "#1e40af",
-    width: "100%",
-  },
-  calloutText: {
-    color: "#1e40af",
-    fontSize: 14,
-    marginLeft: 10,
-    flex: 1,
-    lineHeight: 20,
   },
 });
