@@ -153,7 +153,6 @@ export default function AddManagersScreen({ navigation }) {
         <Text style={styles.title}>Create New Manager</Text>
 
         <View style={styles.form}>
-          {/* NAME */}
           <View style={styles.inputWrapper}>
             <MaterialIcons name="store" size={20} color="#2563eb" />
             <TextInput
@@ -167,7 +166,6 @@ export default function AddManagersScreen({ navigation }) {
             />
           </View>
 
-          {/* NAME */}
           <View style={styles.inputWrapper}>
             <MaterialIcons name="person" size={20} color="#2563eb" />
             <TextInput
