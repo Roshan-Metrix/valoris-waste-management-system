@@ -42,7 +42,7 @@ authRouter.get('/manager/profile', managerMiddleware, getManagerProfile);
 authRouter.get('/manager/get-store-managers/:storeId', authMiddleware, getParticularStoreManagers);
 authRouter.get('/store/profile', authMiddleware, getStoreProfile);
 
-// materialType and Rate add
+// region & materials
 authRouter.post('/admin/add-materials', adminMiddleware, addMaterials);
 authRouter.get('/get-regions', authMiddleware, getAllRegions);
 authRouter.get('/get-regional-materials/:region/:vendor', authMiddleware, getAllMaterials);
