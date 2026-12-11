@@ -8,7 +8,7 @@ import {
   Dimensions,
 } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
-import colors from "../../../colors"; 
+import colors from "../../../colors";
 
 export default function ManageDataScreen({ navigation }) {
   const handleAction = (screenName) => {
@@ -95,17 +95,6 @@ export default function ManageDataScreen({ navigation }) {
             />
           </TouchableOpacity>
 
-          {/* Placeholder for future actions (e.g., Settings) */}
-          <View style={styles.placeholderCard}>
-            <MaterialIcons
-              name="settings-suggest"
-              size={24}
-              color={"#f59e0b"}
-            />
-            <Text style={styles.placeholderText}>
-              More options coming soon...
-            </Text>
-          </View>
         </View>
       </ScrollView>
     </View>
@@ -199,7 +188,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowOffset: { width: 0, height: 6 },
     shadowRadius: 10,
-    elevation: 12, 
+    elevation: 12,
   },
   actionIconContainer: {
     backgroundColor: "#e0e7ff",
@@ -220,25 +209,6 @@ const styles = StyleSheet.create({
   actionCardDesc: {
     color: "rgba(255, 255, 255, 0.8)",
     fontSize: 12,
-    fontWeight: "500",
-  },
-
-  // Placeholder Card Style
-  placeholderCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#ffffff",
-    padding: 15,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#f59e0b" + "50",
-    marginTop: 10,
-    opacity: 0.8,
-  },
-  placeholderText: {
-    color: "#6b7280",
-    marginLeft: 10,
     fontWeight: "500",
   },
 });

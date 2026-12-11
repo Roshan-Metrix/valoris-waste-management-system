@@ -307,6 +307,7 @@ export default function CalibrationPhaseScreen({ navigation, route }) {
               onChangeText={setEnterWeight}
               keyboardType="decimal-pad"
               placeholder="Enter exact weight"
+              placeholderTextColor="#9CA3AF"
             />
 
             <Text style={styles.unit}>kg</Text>
@@ -323,6 +324,7 @@ export default function CalibrationPhaseScreen({ navigation, route }) {
               onChangeText={setManualInput}
               keyboardType="decimal-pad"
               placeholder="Enter manual weight"
+              placeholderTextColor="#9CA3AF"
             />
 
             <Text style={styles.unit}>kg</Text>

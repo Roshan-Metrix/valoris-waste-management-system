@@ -11,7 +11,6 @@ import {
   KeyboardAvoidingView,
 } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
-import DropDownPicker from "react-native-dropdown-picker";
 import api from "../../../api/api";
 import {
   clearOldTransaction,
@@ -35,39 +34,13 @@ export default function AddTransactionScreen({ navigation }) {
   const [storeLocation, setStoreLocation] = useState("");
   const [managerName, setManagerName] = useState("");
   const [storeState, setStoreState] = useState("");
-  // Vendor Dropdown
-  const [vendorOpen, setVendorOpen] = useState(false);
   const [vendorName, setVendorName] = useState(null);
-  const [vendorItems, setVendorItems] = useState([]);
-  const [vendorsLoading, setVendorsLoading] = useState(false);
-
-  const fetchVendors = async () => {
-    try {
-      setVendorsLoading(true);
-      const res = await api.get("/vendor/get-all-vendors");
-
-      if (res.data?.success && Array.isArray(res.data.vendors)) {
-        const vendors = res.data.vendors.map((v) => ({
-          label: v.name,
-          value: v.name,
-        }));
-
-        setVendorItems(vendors);
-      }
-    } catch (error) {
-      console.error("Vendor fetch error:", error);
-      setAlertMessage("Failed to fetch vendors.");
-      setAlertVisible(true);
-    } finally {
-      setVendorsLoading(false);
-    }
-  };
 
   const fetchProfile = async () => {
     try {
       if (user?.role === "manager") {
         const res = await api.get("/auth/manager/profile");
-         console.log(res.data)
+        console.log(res.data)
         if (res.data.success) {
           setStoreId(res.data.store.storeId);
           setStoreName(res.data.store.name);
@@ -96,7 +69,6 @@ export default function AddTransactionScreen({ navigation }) {
   };
 
   useEffect(() => {
-    fetchVendors();
     fetchProfile();
   }, []);
 
@@ -189,26 +161,11 @@ export default function AddTransactionScreen({ navigation }) {
             />
 
             <Text style={styles.label}>Vendor Name</Text>
-
-            <View style={{ zIndex: 3000, elevation: 3000 }}>
-              <DropDownPicker
-                open={vendorOpen}
-                value={vendorName}
-                items={vendorItems}
-                setOpen={setVendorOpen}
-                setValue={setVendorName}
-                setItems={setVendorItems}
-                loading={vendorsLoading}
-                placeholder={
-                  vendorsLoading ? "Loading vendors..." : "Select Vendor"
-                }
-                listMode="SCROLLVIEW"
-                style={styles.dropdown}
-                dropDownContainerStyle={styles.dropdownContainer}
-                zIndex={3000}
-                zIndexInverse={1000}
-              />
-            </View>
+            <TextInput
+              style={styles.input}
+              value={vendorName}
+              editable={false}
+            />
 
             <TouchableOpacity
               style={styles.processButton}
@@ -296,16 +253,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 12,
     backgroundColor: "#f9fafb",
-  },
-
-  dropdown: {
-    borderRadius: 10,
-    borderColor: "#d1d5db",
-    backgroundColor: "#f9fafb",
-  },
-
-  dropdownContainer: {
-    borderColor: "#d1d5db",
   },
 
   processButton: {
