@@ -17,22 +17,21 @@ const vendorSchema = new mongoose.Schema({
     password: {
         type: String,
         required: true,
-        trim:true,
+        trim: true,
     },
-    state:{
+    state: {
+        type: String,
+        trim: true,
+    },
+    vendorLocation: {
         type: String,
         required: true,
         trim: true,
     },
-    vendorLocation: {
-      type: String,
-      required: true,
-      trim: true,
-    },
     contactNumber: {
-      type: String,
-      required: true,
-      trim: true,
+        type: String,
+        required: true,
+        trim: true,
     },
     role: {
         type: String,
@@ -40,22 +39,22 @@ const vendorSchema = new mongoose.Schema({
     },
     isApproved: {
         type: Boolean,
-        default: false    
+        default: false
     },
-     resetOtp:{
-        type:String,
-        default:''
+    resetOtp: {
+        type: String,
+        default: ''
     },
-    resetOtpExpireAt:{
-        type:Number,
-        default:0
+    resetOtpExpireAt: {
+        type: Number,
+        default: 0
     },
     createdBy: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "admin",
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "admin",
     },
 },
-{ timestamps: true }
+    { timestamps: true }
 );
 
 const vendorModel = mongoose.models.vendor || mongoose.model('vendor', vendorSchema);
