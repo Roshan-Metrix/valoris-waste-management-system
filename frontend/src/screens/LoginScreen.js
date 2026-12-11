@@ -19,6 +19,7 @@ export default function LoginScreen({ navigation }) {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleLogin = async () => {
     if (!email || !password) return setMessage("Please fill all fields");
@@ -54,13 +55,32 @@ export default function LoginScreen({ navigation }) {
             icon={<Ionicons name="mail-outline" size={22} color="#2563eb" />}
             placeholder="Email address"
             onChangeText={setEmail}
+            keyboardType="email-address"
           />
 
           <Input
-            icon={<Ionicons name="lock-closed-outline" size={22} color="#2563eb" />}
+            icon={
+              <Ionicons
+                name="lock-closed-outline"
+                size={22}
+                color="#2563eb"
+              />
+            }
             placeholder="Password"
-            secure
+            secure={!showPassword}
+            value={password}
             onChangeText={setPassword}
+            rightIcon={
+              <TouchableOpacity
+                onPress={() => setShowPassword((prev) => !prev)}
+              >
+                <Ionicons
+                  name={showPassword ? "eye-off-outline" : "eye-outline"}
+                  size={22}
+                  color="#64748b"
+                />
+              </TouchableOpacity>
+            }
           />
 
           {message ? <Text style={styles.message}>{message}</Text> : null}

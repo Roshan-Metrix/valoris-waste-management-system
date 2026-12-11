@@ -13,7 +13,7 @@ import api from "../../../api/api";
 import colors from '../../../colors'
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-export default function ViewOwnStoreManagersScreen({ navigation }) {
+export default function ViewStoreManagersScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [managers, setManagers] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -23,8 +23,8 @@ export default function ViewOwnStoreManagersScreen({ navigation }) {
     try {
       const storeId = await AsyncStorage.getItem("storeId");
 
-      const res = await api.get(`/auth/manager/get-store-managers/${storeId}`);
-      
+      const res = await api.get(`/auth/store/get-store-managers/${storeId}`);
+
       if (res.data.success) {
         setManagers(res.data.managers);
         setFilteredManagers(res.data.managers);
@@ -58,7 +58,7 @@ export default function ViewOwnStoreManagersScreen({ navigation }) {
     <View style={styles.card}>
       <View style={styles.row}>
         <Ionicons name="person-circle-outline" size={40} color={colors.primary} />
-        <View style={{ marginLeft: 10 }}>
+        <View style={{ marginLeft: 10, flex: 1 }}>
           <Text style={styles.name}>{item.name}</Text>
 
           <Text style={styles.meta}>

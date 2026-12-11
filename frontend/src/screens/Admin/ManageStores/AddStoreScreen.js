@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useMemo } from "react";
 import {
   View,
   Text,
@@ -35,6 +35,16 @@ export default function AddStoreScreen({ navigation }) {
   const [state, setState] = useState(null);
   const [regionItems, setRegionItems] = useState([]);
   const [regionsLoading, setRegionsLoading] = useState(false);
+
+  const dropdownScrollViewProps = useMemo(
+    () => ({
+      nestedScrollEnabled: true,
+      keyboardShouldPersistTaps: "handled",
+      showsVerticalScrollIndicator: true,
+      persistentScrollbar: true,
+    }),
+    []
+  );
 
   useEffect(() => {
     setPassword(generatePassword());
@@ -138,7 +148,7 @@ export default function AddStoreScreen({ navigation }) {
       if (data.success && Array.isArray(data.regions)) {
         const formatted = data.regions.map((r) => ({
           label: `${r.state} - ${r.vendor}`,
-          value: r.vendorId,
+          value: `${r.state}::${r.vendorId || r.vendor}`,
 
           // Preserve original API details
           stateName: r.state,
@@ -184,6 +194,8 @@ export default function AddStoreScreen({ navigation }) {
         <ScrollView
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled={true}
+          scrollEnabled={!open}
         >
           <View style={styles.content}>
             <View style={styles.form}>
@@ -265,13 +277,11 @@ export default function AddStoreScreen({ navigation }) {
                   }}
 
                   listMode="SCROLLVIEW"
-                  maxHeight={180}
+                  maxHeight={240}
 
-                  scrollViewProps={{
-                    nestedScrollEnabled: true,
-                    keyboardShouldPersistTaps: "handled",
-                  }}
+                  scrollViewProps={dropdownScrollViewProps}
 
+                  containerStyle={styles.dropdownWrapper}
                   style={styles.dropdown}
                   dropDownContainerStyle={styles.dropdownContainer}
                   textStyle={styles.dropdownText}
@@ -455,6 +465,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
   },
 
+  dropdownWrapper: {
+    flex: 1,
+  },
+
   dropdown: {
     flex: 1,
     borderWidth: 0,
@@ -470,8 +484,8 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: "#fff",
     marginTop: 4,
-    width: "96%",
-    maxHeight: 180,
+    width: "100%",
+    maxHeight: 240,
     elevation: 8,
     shadowColor: "#000",
     shadowOpacity: 0.08,

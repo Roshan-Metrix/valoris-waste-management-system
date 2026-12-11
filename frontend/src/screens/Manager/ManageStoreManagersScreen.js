@@ -9,7 +9,7 @@ import {
 import { MaterialIcons } from "@expo/vector-icons";
 import colors from "../../colors";
 
-export default function ManageOwnStoreManagersScreen({ navigation }) {
+export default function ManageStoreManagersScreen({ navigation }) {
   const handleAction = (screenName) => {
     navigation.navigate(screenName);
   };
@@ -48,10 +48,10 @@ export default function ManageOwnStoreManagersScreen({ navigation }) {
 
         {/* Action Buttons */}
         <View style={styles.actionsContainer}>
-          {/* Add Manager Card/Button (Success/Creation Color) */}
+          {/* Add Manager Card/Button */}
           <TouchableOpacity
             style={[styles.actionCard, { backgroundColor: "#22c55e" }]} // Green
-            onPress={() => handleAction("AddOtherManagersScreen")}
+            onPress={() => handleAction("AddStoreManagersScreen")}
             activeOpacity={0.8}
           >
             <View
@@ -76,10 +76,10 @@ export default function ManageOwnStoreManagersScreen({ navigation }) {
             />
           </TouchableOpacity>
 
-          {/* View All Managers Card/Button (Primary Color) */}
+          {/* View All Managers Card/Button */}
           <TouchableOpacity
             style={[styles.actionCard, { backgroundColor: colors.primary }]}
-            onPress={() => handleAction("ViewOwnStoreManagersScreen")}
+            onPress={() => handleAction("ViewStoreManagersScreen")}
             activeOpacity={0.8}
           >
             <View style={styles.actionIconContainer}>
@@ -93,6 +93,33 @@ export default function ManageOwnStoreManagersScreen({ navigation }) {
               <Text style={styles.actionCardTitle}>View All Managers</Text>
               <Text style={styles.actionCardDesc}>
                 Review all managers, see the active managers .
+              </Text>
+            </View>
+            <MaterialIcons
+              name="arrow-forward-ios"
+              size={20}
+              color="#fff"
+              style={{ opacity: 0.7 }}
+            />
+          </TouchableOpacity>
+
+          {/* Delete Manager Card/Button*/}
+          <TouchableOpacity
+            style={[styles.actionCard, { backgroundColor: colors.red }]}
+            onPress={() => handleAction("DeleteStoreManagersScreen")}
+            activeOpacity={0.8}
+          >
+            <View style={styles.actionIconContainer}>
+              <MaterialIcons
+                name="person-remove"
+                size={30}
+                color={colors.red}
+              />
+            </View>
+            <View style={styles.actionTextGroup}>
+              <Text style={styles.actionCardTitle}>Delete Managers</Text>
+              <Text style={styles.actionCardDesc}>
+                Delete own store managers permanently.
               </Text>
             </View>
             <MaterialIcons
@@ -182,10 +209,10 @@ const styles = StyleSheet.create({
   // Action Container Styles
   actionsContainer: {
     width: "100%",
-    gap: 20,
+    gap: 10,
   },
 
-  // Action Card (Button) Styles (Matches ManageDataScreen's actionCard)
+  // Action Card 
   actionCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -195,7 +222,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowOffset: { width: 0, height: 6 },
     shadowRadius: 10,
-    elevation: 12, // Stronger elevation for pop-out effect
+    elevation: 12,
   },
   actionIconContainer: {
     backgroundColor: "#e0e7ff",

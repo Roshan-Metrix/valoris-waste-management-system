@@ -105,16 +105,6 @@ export default function UserScreen({ navigation }) {
         icon: "folder",
         screen: "ManageDataScreen",
       },
-      {
-        title: "Manage Managers",
-        icon: "supervisor-account",
-        screen: "ManageOwnStoreManagersScreen",
-      },
-      // { 
-      //   title: "View Tasks", 
-      //   icon: "assignment", 
-      //   screen: "ViewTasksScreen" 
-      // },
     ],
     store: [
       {
@@ -130,9 +120,8 @@ export default function UserScreen({ navigation }) {
       {
         title: "Manage Managers",
         icon: "supervisor-account",
-        screen: "ManageOwnStoreManagersScreen",
+        screen: "ManageStoreManagersScreen",
       },
-      // { title: "View Tasks", icon: "assignment", screen: "ViewTasksScreen" },
     ],
   };
 

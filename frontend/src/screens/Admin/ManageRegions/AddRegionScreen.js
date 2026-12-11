@@ -186,7 +186,6 @@ export default function AddRegionScreen({ navigation }) {
         !m.materialType.trim() ||
         m.rate.trim() === "" ||
         !Number.isFinite(Number(m.rate)) ||
-        Number(m.rate) < 0 ||
         !m.hsn.trim() ||
         m.gst.trim() === "" ||
         !Number.isFinite(Number(m.gst)) ||
@@ -196,7 +195,7 @@ export default function AddRegionScreen({ navigation }) {
 
     if (hasInvalidMaterial) {
       setAlertMessage(
-        "Please enter valid Material Type, Rate (>= 0), HSN, and GST (0-100) for every material"
+        "Please enter valid Material Type, Rate, HSN, and GST (0-100) for every material"
       );
       setAlertVisible(true);
       return;

@@ -20,7 +20,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Alert from "../../../Components/Alert";
 import { generatePassword } from "../../../lib/generatePassword";
 
-export default function AddOtherManagersScreen({ navigation }) {
+export default function AddStoreManagersScreen({ navigation }) {
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertMessage, setAlertMessage] = useState("");
   const [name, setName] = useState("");
@@ -29,10 +29,6 @@ export default function AddOtherManagersScreen({ navigation }) {
   const [storeId, setStoreId] = useState("");
 
   const [showPopup, setShowPopup] = useState(false);
-
-  // Admin verifier fields
-  const [adminEmail, setAdminEmail] = useState("");
-  const [adminPassword, setAdminPassword] = useState("");
 
   // Loading state
   const [loading, setLoading] = useState(false);
@@ -67,10 +63,9 @@ export default function AddOtherManagersScreen({ navigation }) {
     setAlertVisible(true);
   };
 
-  // Create → ask for admin credentials
+  // Create → open confirmation popup
   const handleCreate = () => {
-    if (!name || !email) {
-      // alert("Please fill all fields");
+    if (!name.trim() || !email.trim()) {
       setAlertMessage("Please fill all fields");
       setAlertVisible(true);
       return;
@@ -92,48 +87,26 @@ export default function AddOtherManagersScreen({ navigation }) {
     getStoreId();
   }, []);
 
-  // FINAL CONFIRM → verify admin → create manager
+  // FINAL CONFIRM → create manager
   const handleConfirm = async () => {
-    if (!adminEmail || !adminPassword) {
-      // alert("Enter your login credentials");
-      setAlertMessage("Enter your login credentials");
-      setAlertVisible(true);
-      return;
-    }
-
     setLoading(true);
 
     try {
-      // Verify admin credentials
-      const verify = await api.post("/auth/login", {
-        email: adminEmail,
-        password: adminPassword,
-      });
-
-      if (!verify.data.success) {
-        // alert("Admin verification failed!");
-        setAlertMessage("Admin verification failed!");
-        setAlertVisible(true);
-        setLoading(false);
-        return;
-      }
-
       // Register new manager
       const registerRes = await api.post("/auth/registerManager", {
-        name,
-        email,
+        name: name.trim(),
+        email: email.trim(),
         password,
         storeId,
       });
 
       if (!registerRes.data.success) {
-      setAlertMessage(registerRes.data.message);
-      setAlertVisible(true);
+        setAlertMessage(registerRes.data.message || "Failed to create manager.");
+        setAlertVisible(true);
         setLoading(false);
         return;
       }
 
-      // alert("Manager Created Successfully!");
       setAlertMessage("Manager Created Successfully!");
       setAlertVisible(true);
 
@@ -141,12 +114,12 @@ export default function AddOtherManagersScreen({ navigation }) {
       setName("");
       setEmail("");
       setPassword(generatePassword());
-      setAdminEmail("");
-      setAdminPassword("");
       setShowPopup(false);
     } catch (err) {
       console.log("Error: " + err.message);
-      setAlertMessage("Something went wrong!");
+      setAlertMessage(
+        err?.response?.data?.message || "Something went wrong!"
+      );
       setAlertVisible(true);
     }
 
@@ -249,36 +222,39 @@ export default function AddOtherManagersScreen({ navigation }) {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* POPUP */}
-      <Modal transparent visible={showPopup} animationType="fade">
+      {/* CONFIRMATION POPUP */}
+      <Modal
+        transparent
+        visible={showPopup}
+        animationType="fade"
+        onRequestClose={() => !loading && setShowPopup(false)}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>Verify Your Identity</Text>
+            <View style={styles.modalIconCircle}>
+              <MaterialIcons
+                name="person-add"
+                size={28}
+                color={colors.primary}
+              />
+            </View>
 
-            <TextInput
-              style={styles.input}
-              placeholder="Your Email"
-              value={adminEmail}
-              onChangeText={setAdminEmail}
-            />
-
-            <TextInput
-              style={[styles.input, { marginTop: 10 }]}
-              placeholder="Your Password"
-              secureTextEntry
-              value={adminPassword}
-              onChangeText={setAdminPassword}
-            />
+            <Text style={styles.modalTitle}>Confirm Manager Creation</Text>
+            <Text style={styles.modalMessage}>
+              Are you sure you want to create manager{" "}
+              <Text style={styles.modalHighlight}>{name.trim()}</Text> (
+              {email.trim()})?
+            </Text>
 
             <TouchableOpacity
-              style={styles.submitButton}
+              style={[styles.submitButton, loading && { opacity: 0.7 }]}
               onPress={handleConfirm}
               disabled={loading}
             >
               {loading ? (
                 <ActivityIndicator color="#fff" size="small" />
               ) : (
-                <Text style={styles.submitText}>Confirm & Create Manager</Text>
+                <Text style={styles.submitText}>Confirm</Text>
               )}
             </TouchableOpacity>
 
@@ -407,23 +383,35 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
     padding: 22,
     borderRadius: 16,
+    alignItems: "center",
+  },
+
+  modalIconCircle: {
+    backgroundColor: "#e0e7ff",
+    padding: 14,
+    borderRadius: 40,
+    marginBottom: 12,
   },
 
   modalTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: "700",
     color: colors.primary,
     textAlign: "center",
-    marginBottom: 18,
+    marginBottom: 8,
   },
 
-  input: {
-    backgroundColor: "#fff",
-    padding: 14,
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 10,
-    fontSize: 16,
+  modalMessage: {
+    fontSize: 14,
+    color: "#4b5563",
+    textAlign: "center",
+    lineHeight: 20,
+    marginBottom: 4,
+  },
+
+  modalHighlight: {
+    fontWeight: "700",
+    color: "#111827",
   },
 
   submitButton: {
@@ -432,6 +420,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginTop: 18,
     alignItems: "center",
+    width: "100%",
   },
 
   submitText: {
@@ -441,7 +430,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
 
-  cancelButton: { paddingVertical: 12 },
+  cancelButton: { paddingVertical: 12, width: "100%" },
   cancelText: {
     color: "#6b7280",
     textAlign: "center",

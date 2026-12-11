@@ -42,9 +42,9 @@ import RemoveMaterialMappingScreen from "../screens/Admin/ManageMappings/RemoveM
 
 // Manager Screens
 import ExportDataScreen from "../screens/Manager/ExportDataScreen";
-import ManageOwnStoreManagersScreen from "../screens/Manager/ManageOwnStoreManagersScreen";
-import ViewOwnStoreManagersScreen from "../screens/Manager/ManageOtherManagers/ViewOwnStoreManagersScreen";
-import AddOtherManagersScreen from "../screens/Manager/ManageOtherManagers/AddOtherManagersScreen";
+import ManageStoreManagersScreen from "../screens/Manager/ManageStoreManagersScreen";
+import ViewStoreManagersScreen from "../screens/Manager/ManageOtherManagers/ViewStoreManagersScreen";
+import AddStoreManagersScreen from "../screens/Manager/ManageOtherManagers/AddStoreManagersScreen";
 import AddTransactionScreen from "../screens/Manager/TransactionScreens/AddTransactionScreen";
 import ProcessTransactionScreen from "../screens/Manager/TransactionScreens/ProcessTransactionScreen";
 import CalibrationPhaseScreen from "../screens/Manager/TransactionScreens/CalibrationPhaseScreen";
@@ -53,20 +53,18 @@ import BillingExportTransactionScreen from "../screens/Manager/TransactionScreen
 import ItemsTransactionScreen from "../screens/Manager/TransactionScreens/ItemsTransactionScreen";
 import LoadingScreen from "../Components/LoadingScreen";
 import AddProceedTransactionScreen from "../screens/Manager/TransactionScreens/AddProceedTransactionScreen";
-import ViewTasksScreen from "../screens/Manager/ViewTasksScreen";
 import ManageDataScreen from "../screens/Manager/ManageData/ManageDataScreen";
 import ShowAllTransaction from "../screens/Manager/ManageData/ShowAllTransaction";
 import SelectedTransactionItems from "../screens/Manager/ManageData/SelectedTransactionItems";
 import AllTransactionsScreen from "../screens/Admin/ManageStores/AllTransactionsScreen";
-
-
+import DeleteStoreManagersScreen from "../screens/Manager/ManageOtherManagers/DeleteStoreManagersScreen";
 
 const Stack = createNativeStackNavigator();
 
 export default function AppNavigator() {
   const { user, loading } = useContext(AuthContext);
 
-if (loading) return <LoadingScreen />;
+  if (loading) return <LoadingScreen />;
 
   return (
     <NavigationContainer>
@@ -124,17 +122,15 @@ if (loading) return <LoadingScreen />;
             <Stack.Screen name="ViewMaterialMappingScreen" component={ViewMaterialMappingScreen} />
             <Stack.Screen name="RemoveMaterialMappingScreen" component={RemoveMaterialMappingScreen} />
 
-
             <Stack.Screen name="DataAnalysisScreen" component={DataAnalysisScreen} />
 
             {/* Manager & Store Screens */}
             <Stack.Screen name="ManageDataScreen" component={ManageDataScreen} />
-            <Stack.Screen name="ManageOwnStoreManagersScreen" component={ManageOwnStoreManagersScreen} />
+            <Stack.Screen name="ManageStoreManagersScreen" component={ManageStoreManagersScreen} />
             <Stack.Screen name="ExportDataScreen" component={ExportDataScreen} />
             <Stack.Screen name="AddTransactionScreen" component={AddTransactionScreen} />
-            <Stack.Screen name="ViewTasksScreen" component={ViewTasksScreen} />
-            <Stack.Screen name="ViewOwnStoreManagersScreen" component={ViewOwnStoreManagersScreen} />
-            <Stack.Screen name="AddOtherManagersScreen" component={AddOtherManagersScreen} />
+            <Stack.Screen name="ViewStoreManagersScreen" component={ViewStoreManagersScreen} />
+            <Stack.Screen name="AddStoreManagersScreen" component={AddStoreManagersScreen} />
             <Stack.Screen name="ProcessTransactionScreen" component={ProcessTransactionScreen} />
             <Stack.Screen name="CalibrationPhaseScreen" component={CalibrationPhaseScreen} />
             <Stack.Screen name="CredentialVerificationScreen" component={CredentialVerificationScreen} />
@@ -144,6 +140,7 @@ if (loading) return <LoadingScreen />;
             <Stack.Screen name="ShowAllTransaction" component={ShowAllTransaction} />
             <Stack.Screen name="SelectedTransactionItems" component={SelectedTransactionItems} />
             <Stack.Screen name="AllTransactionsScreen" component={AllTransactionsScreen} />
+            <Stack.Screen name="DeleteStoreManagersScreen" component={DeleteStoreManagersScreen} />
           </>
         )}
       </Stack.Navigator>
