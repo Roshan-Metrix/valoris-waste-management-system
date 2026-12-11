@@ -77,10 +77,12 @@ export const addMaterials = async (req, res) => {
     for (const item of materials) {
       const materialType =
         typeof item?.materialType === "string" ? item.materialType.trim() : "";
+
       const hsn =
         item?.hsn !== undefined && item?.hsn !== null
           ? String(item.hsn).trim()
           : "";
+
       const rate = Number(item?.rate);
       const gst = Number(item?.gst);
 
@@ -90,7 +92,6 @@ export const addMaterials = async (req, res) => {
         item?.rate === null ||
         String(item.rate).trim() === "" ||
         !Number.isFinite(rate) ||
-        rate < 0 ||
         !hsn ||
         item?.gst === undefined ||
         item?.gst === null ||
@@ -102,7 +103,7 @@ export const addMaterials = async (req, res) => {
         return res.status(400).json({
           success: false,
           message:
-            "Each material must include valid materialType, non-negative rate, HSN, and GST (0-100).",
+            "Each material must include a valid materialType, rate, HSN, and GST (0-100).",
         });
       }
 

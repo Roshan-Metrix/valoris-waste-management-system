@@ -15,13 +15,13 @@ export const getAllManagers = async (req, res) => {
 
     const searchFilter = search
       ? {
-          $or: [
-            { name: { $regex: escapedSearch, $options: "i" } },
-            { email: { $regex: escapedSearch, $options: "i" } },
-            { storeId: { $regex: escapedSearch, $options: "i" } },
-            { role: { $regex: escapedSearch, $options: "i" } },
-          ],
-        }
+        $or: [
+          { name: { $regex: escapedSearch, $options: "i" } },
+          { email: { $regex: escapedSearch, $options: "i" } },
+          { storeId: { $regex: escapedSearch, $options: "i" } },
+          { role: { $regex: escapedSearch, $options: "i" } },
+        ],
+      }
       : {};
 
     const [managerStats, totalCount] = await Promise.all([
@@ -97,9 +97,9 @@ export const getManagerProfile = async (req, res) => {
       return res.status(404).json({ success: false, message: "Manager not found." });
     }
 
-     const vendorName = await vendorModel.findOne({ _id: managerData.vendor}).select("name").lean();
+    const vendorName = await vendorModel.findOne({ _id: managerData.vendor }).select("name").lean();
 
-    if(!vendorName){
+    if (!vendorName) {
       return res.status(404).json({ success: false, message: "Vendor not found." });
     }
 
@@ -110,7 +110,7 @@ export const getManagerProfile = async (req, res) => {
   }
 };
 
-// Get Managers of a Particular Store --> For Managers --
+// Get Managers of a Particular Store
 export const getParticularStoreManagers = async (req, res) => {
   try {
     const { storeId } = req.params;
@@ -125,12 +125,12 @@ export const getParticularStoreManagers = async (req, res) => {
     const [managers, store] = await Promise.all([
       managerModel
         .find({ storeId })
-        .select("-password -__v")
+        .select("name email storeId role vendor")
         .lean(),
 
       storeModel
         .findOne({ storeId })
-        .select("name storeLocation") 
+        .select("name storeLocation")
         .lean()
     ]);
 
@@ -157,9 +157,59 @@ export const getParticularStoreManagers = async (req, res) => {
 
   } catch (error) {
     console.error("Error in getParticularStoreManagers:", error);
-    return res.status(500).json({ 
-      success: false, 
-      message: "Internal Server Error" 
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error"
+    });
+  }
+};
+
+// Delete Manager --> By their respective stores
+export const deleteParticularStoreManagers = async (req, res) => {
+  try {
+    const { storeId, managerId } = req.params;
+
+    if (!storeId || !managerId) {
+      return res.status(400).json({
+        success: false,
+        message: "StoreId and ManagerId are required.",
+      });
+    }
+
+    // Check whether store exists
+    const store = await storeModel.findOne({ storeId }).select("_id").lean();
+
+    if (!store) {
+      return res.status(404).json({
+        success: false,
+        message: "StoreId not found.",
+      });
+    }
+
+    // Find and delete the manager belonging to this store
+    const deletedManager = await managerModel.findOneAndDelete({
+      _id: managerId,
+      storeId,
+    });
+
+    if (!deletedManager) {
+      return res.status(404).json({
+        success: false,
+        message: "No manager found for the provided StoreId and ManagerId.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Manager deleted successfully!",
+    });
+
+  } catch (error) {
+    console.error("Error in deleteParticularStoreManagers:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
     });
   }
 };

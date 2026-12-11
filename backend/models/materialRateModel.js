@@ -20,7 +20,7 @@ const materialRateSchema = new mongoose.Schema(
           required: true,
           trim: true,
         },
-        rate: { type: Number, required: true, min: 0 },
+        rate: { type: Number, required: true },
         hsn: { type: String, required: true, trim: true },
         gst: { type: Number, required: true, min: 0, max: 100 }
       },

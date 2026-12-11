@@ -24,8 +24,7 @@ const transactionRouter = express.Router();
 // store file in memory (Buffer)
 const upload = multer({ storage: multer.memoryStorage() });
 
-// For App transaction routes
-
+// For Apk transaction routes
 transactionRouter.get("/", (req, res) => {
   res.status(200).json({ status: 'OK', message: 'Transaction Endpoint Running...' });
 });
@@ -44,7 +43,7 @@ transactionRouter.post(
   TransactionItemsController,
 );
 
-// OCR recognition with Gemini
+// OCR recognition with Gemini -- not in work
 transactionRouter.post(
   "/transaction-calibration/ocr",
   authMiddleware,

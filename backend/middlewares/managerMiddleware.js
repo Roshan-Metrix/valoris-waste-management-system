@@ -9,7 +9,7 @@ const managerMiddleware = async (req, res, next) => {
     let token = null;
 
     if (req.cookies) {
-      token = req.cookies.adminToken;
+      token = req.cookies.managerToken;
     }
 
     if (!token) {

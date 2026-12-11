@@ -162,7 +162,7 @@ export const registerStore = async (req, res) => {
     }
 
     const vendor = await vendorModel.findOne({ name: vendorName });
-    
+
     if (!vendor) {
       return res.status(404).json({
         success: false,
@@ -366,7 +366,7 @@ export const loginUser = async (req, res) => {
         .findOne({ storeId: user.storeId })
         .select("state")
         .lean();
-      
+
       resolvedState = storeState?.state || [];
     }
 
@@ -380,12 +380,15 @@ export const loginUser = async (req, res) => {
       { expiresIn: "15d" }
     );
 
-        // Set cookie state securely
-    res.cookie("adminToken", token, {
+
+    // Set role-based cookie name
+    const cookieName = `${user.role}Token`;
+
+    res.cookie(cookieName, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: process.env.NODE_ENV === "production" ? "None" : "lax",
-      maxAge: 15 * 24 * 60 * 60 * 1000, // 15 days
+      maxAge: 15 * 24 * 60 * 60 * 1000,
     });
 
     return res.status(200).json({
@@ -422,9 +425,9 @@ export const logoutUser = async (req, res) => {
     });
   } catch (error) {
     console.error("Error in logoutUser Controller: ", error);
-    return res.status(500).json({ 
-      success: false, 
-      message: "Internal Server Error" 
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error"
     });
   }
 };
@@ -461,8 +464,8 @@ export const restrictAnyAdminAccess = async (req, res) => {
       });
     }
 
-    const statusMessage = updatedAdmin.isApproved 
-      ? "Admin access granted successfully!" 
+    const statusMessage = updatedAdmin.isApproved
+      ? "Admin access granted successfully!"
       : "Admin access restricted successfully!";
 
     return res.status(200).json({
@@ -472,9 +475,9 @@ export const restrictAnyAdminAccess = async (req, res) => {
 
   } catch (error) {
     console.error("Error in restrictAnyAdminAccess Controller:", error);
-    return res.status(500).json({ 
-      success: false, 
-      message: "Internal Server Error" 
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error"
     });
   }
 };
@@ -500,9 +503,9 @@ export const getLoggedInUserDetails = async (req, res) => {
     const user = adminDoc || storeDoc || managerDoc;
 
     if (!user) {
-      return res.status(404).json({ 
-        success: false, 
-        message: "User Not Found" 
+      return res.status(404).json({
+        success: false,
+        message: "User Not Found"
       });
     }
 
@@ -520,9 +523,9 @@ export const getLoggedInUserDetails = async (req, res) => {
     });
   } catch (error) {
     console.error("Error in getLoggedInUserDetails Controller:", error);
-    return res.status(500).json({ 
-      success: false, 
-      message: "Internal Server Error" 
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error"
     });
   }
 };
@@ -536,7 +539,7 @@ export const sendPasswordResetOtp = async (req, res) => {
   }
 
   try {
-  
+
     const [adminDoc, storeDoc, managerDoc, vendorDoc] = await Promise.all([
       adminModel.findOne({ email }).select("email role").lean(),
       storeModel.findOne({ email }).select("email role").lean(),
@@ -589,9 +592,9 @@ export const sendPasswordResetOtp = async (req, res) => {
         console.error("Background password reset email failed to process:", err);
       });
 
-    return res.status(200).json({ 
-      success: true, 
-      message: "Reset OTP sent successfully." 
+    return res.status(200).json({
+      success: true,
+      message: "Reset OTP sent successfully."
     });
 
   } catch (error) {
@@ -684,7 +687,7 @@ export const resetPassword = async (req, res) => {
 // Change Password --
 export const changePassword = async (req, res) => {
   const userId = req.user?.id;
-  const userRole = req.user?.role; 
+  const userRole = req.user?.role;
   const { oldPassword, newPassword } = req.body;
 
   if (!oldPassword || !newPassword) {
@@ -716,7 +719,7 @@ export const changePassword = async (req, res) => {
       ]);
 
       user = adminDoc || storeDoc || managerDoc || vendorDoc;
-      
+
       if (adminDoc) targetModel = adminModel;
       else if (storeDoc) targetModel = storeModel;
       else if (managerDoc) targetModel = managerModel;
