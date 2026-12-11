@@ -15,7 +15,7 @@ import s3 from "../config/s3.js";
 
 // Vendor Registration by Admin only --
 export const vendorRegister = async (req, res) => {
-  const { name, email, password, state, vendorLocation, contactNumber } =
+  const { name, email, password, vendorLocation, contactNumber } =
     req.body;
   const createdBy = req.user.id;
 
@@ -23,7 +23,6 @@ export const vendorRegister = async (req, res) => {
     !name ||
     !email ||
     !password ||
-    !state ||
     !vendorLocation ||
     !contactNumber
   ) {
@@ -52,7 +51,7 @@ export const vendorRegister = async (req, res) => {
       name,
       email,
       password: hashedPassword,
-      state,
+      state: "",
       vendorLocation,
       contactNumber,
       role: "vendor",
@@ -494,15 +493,15 @@ export const getAllVendors = async (req, res) => {
 
     const filter = search
       ? {
-          $or: [
-            { name: { $regex: escapedSearch, $options: "i" } },
-            { email: { $regex: escapedSearch, $options: "i" } },
-            { vendorId: { $regex: escapedSearch, $options: "i" } },
-            { contactNumber: { $regex: escapedSearch, $options: "i" } },
-            { vendorLocation: { $regex: escapedSearch, $options: "i" } },
-            { state: { $regex: escapedSearch, $options: "i" } },
-          ],
-        }
+        $or: [
+          { name: { $regex: escapedSearch, $options: "i" } },
+          { email: { $regex: escapedSearch, $options: "i" } },
+          { vendorId: { $regex: escapedSearch, $options: "i" } },
+          { contactNumber: { $regex: escapedSearch, $options: "i" } },
+          { vendorLocation: { $regex: escapedSearch, $options: "i" } },
+          { state: { $regex: escapedSearch, $options: "i" } },
+        ],
+      }
       : {};
 
     const [vendors, totalCount] = await Promise.all([
@@ -527,6 +526,34 @@ export const getAllVendors = async (req, res) => {
     });
   } catch (error) {
     console.error("Error in getAllVendors Controller:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  }
+};
+
+// Get all the vendor which are not yet assign to any State 
+export const getAllUnassignVendors = async (req, res) => {
+  try {
+    const vendors = await vendorModel
+      .find({ state: "" })
+      .select("_id name")
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      message: "Vendors fetched successfully",
+      count: vendors.length,
+      vendors: vendors.map((vendor) => ({
+        vendorId: vendor._id,
+        vendorName: vendor.name,
+      })),
+    });
+
+  } catch (error) {
+    console.error("Error fetching vendors without state:", error);
 
     return res.status(500).json({
       success: false,

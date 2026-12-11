@@ -125,6 +125,9 @@ export const addMaterials = async (req, res) => {
       });
     }
 
+    vendor.state = state;
+    await vendor.save();
+
     const materialRate = await materialRateModel.findOne({
       state,
       vendor: vendor._id,
